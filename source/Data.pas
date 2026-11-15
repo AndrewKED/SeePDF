@@ -106,6 +106,11 @@ begin
     'path TEXT NOT NULL CHECK (length(trim(path)) > 0),' +
     'alternateTitle TEXT,' +
     'performer TEXT,' +
+    'chanter BOOLEAN,' +
+    'pipes BOOLEAN,' +
+    'drums BOOLEAN,' +
+    'harmonies BOOLEAN,' +
+    'otherInstruments BOOLEAN,' +
     'notes TEXT' +
     ')'
   );

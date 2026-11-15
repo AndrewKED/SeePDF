@@ -37,6 +37,18 @@ type
     Label6: TLabel;
     ePerformer: TEdit;
     scPDF: TStringColumn;
+    Label3: TLabel;
+    pInstruments: TPanel;
+    cbChanter: TCheckBox;
+    cbBagpipes: TCheckBox;
+    cbHarmonies: TCheckBox;
+    cbOtherInstruments: TCheckBox;
+    cbDrums: TCheckBox;
+    ccChanter: TStringColumn;
+    ccBagpipes: TStringColumn;
+    ccDrums: TStringColumn;
+    ccHarmonies: TStringColumn;
+    ccOtherInstruments: TStringColumn;
     procedure bAddClick(Sender: TObject);
     procedure bEditClick(Sender: TObject);
     procedure bAcceptClick(Sender: TObject);
@@ -61,6 +73,11 @@ type
         Path : String;
         Notes : String;
         Performer : String;
+        Chanter : Boolean;
+        Bagpipes : Boolean;
+        Drums : Boolean;
+        Harmonies : Boolean;
+        OtherInstruments : Boolean;
       end;
     var
       recordDetails : TArray<TRecordDetail>;
@@ -126,6 +143,11 @@ begin
     ePerformer.Text := '';
     lRelativeFileName.Text := '';
     memNotes.Text := '';
+    cbChanter.IsChecked := FALSE;
+    cbBagpipes.IsChecked := FALSE;
+    cbDrums.IsChecked := FALSE;
+    cbHarmonies.IsChecked := FALSE;
+    cbOtherInstruments.IsChecked := FALSE;
     Exit;
   end; // if
 
@@ -133,6 +155,11 @@ begin
   eAlternateNames.Text := recordDetails[row].AlternateTitle;
   ePerformer.Text := recordDetails[row].Performer;
   memNotes.Text := recordDetails[row].Notes;
+  cbChanter.IsChecked := recordDetails[row].Chanter;
+  cbBagpipes.IsChecked := recordDetails[row].Bagpipes;
+  cbDrums.IsChecked := recordDetails[row].Drums;
+  cbHarmonies.IsChecked := recordDetails[row].Harmonies;
+  cbOtherInstruments.IsChecked := recordDetails[row].OtherInstruments;
 
   storedPath := recordDetails[row].Path;
   if storedPath = '' then
@@ -206,6 +233,12 @@ begin
   ePerformer.ReadOnly := not editing;
   memNotes.ReadOnly := not editing;
   bOpenFile.Visible := editing;
+  pInstruments.Enabled := editing;
+//  cbChanter.Enabled := editing;
+//  cbBagpipes.Enabled := editing;
+//  cbDrums.Enabled := editing;
+//  cbHarmonies.Enabled := editing;
+//  cbOtherInstruments.Enabled := editing;
 
   sgFiles.Enabled := not editing;
   pOptions.Visible := not editing;
@@ -352,6 +385,7 @@ begin
     DataModule1.query.SQL.Text :=
       'SELECT id, title, path, alternateTitle, notes, ' +
       'performer, ' +
+      'chanter, bagpipes, drums, harmonies, otherInstruments, ' +
       'CASE WHEN EXISTS (' +
       '  SELECT 1 FROM linking WHERE linking.idAudio = audio.id' +
       ') THEN ''Yes'' ELSE ''No'' END AS scoreAvailable ' +
@@ -370,7 +404,18 @@ begin
       sgFiles.Cells[0, row] :=
         DataModule1.query.FieldByName('title').AsString;
       sgFiles.Cells[1, row] :=
+        DataModule1.query.FieldByName('chanter').AsString;
+      sgFiles.Cells[2, row] :=
+        DataModule1.query.FieldByName('bagpipes').AsString;
+      sgFiles.Cells[3, row] :=
+        DataModule1.query.FieldByName('drums').AsString;
+      sgFiles.Cells[4, row] :=
+        DataModule1.query.FieldByName('harmonies').AsString;
+      sgFiles.Cells[5, row] :=
+        DataModule1.query.FieldByName('otherInstruments').AsString;
+      sgFiles.Cells[6, row] :=
         DataModule1.query.FieldByName('scoreAvailable').AsString;
+
       recordDetails[row].Id :=
         DataModule1.query.FieldByName('id').AsLargeInt;
       recordDetails[row].AlternateTitle :=
@@ -379,8 +424,19 @@ begin
         DataModule1.query.FieldByName('path').AsString;
       recordDetails[row].Notes :=
         DataModule1.query.FieldByName('notes').AsString;
-        recordDetails[row].Performer :=
+      recordDetails[row].Performer :=
         DataModule1.query.FieldByName('performer').AsString;
+      recordDetails[row].Chanter :=
+        (DataModule1.query.FieldByName('chanter').AsInteger = 1);
+      recordDetails[row].Bagpipes :=
+        (DataModule1.query.FieldByName('bagpipes').AsInteger = 1);
+      recordDetails[row].Drums :=
+        (DataModule1.query.FieldByName('drums').AsInteger = 1);
+      recordDetails[row].Harmonies :=
+        (DataModule1.query.FieldByName('harmonies').AsInteger = 1);
+      recordDetails[row].OtherInstruments :=
+        (DataModule1.query.FieldByName('otherInstruments').AsInteger = 1);
+
       if recordDetails[row].Id = selectId then
         selectRow := row;
       Inc(row);
@@ -440,6 +496,11 @@ begin
   ePerformer.Text := '';
   lRelativeFileName.Text := '';
   memNotes.Text := '';
+  cbChanter.IsChecked := FALSE;
+  cbBagpipes.IsChecked := FALSE;
+  cbDrums.IsChecked := FALSE;
+  cbHarmonies.IsChecked := FALSE;
+  cbOtherInstruments.IsChecked := FALSE;
 
   bOpenFile.SetFocus;
   bOpenFileClick(Sender);
@@ -650,7 +711,7 @@ end; // VerticalScrollBarWidth
 //***************************************************************************
 procedure TfManageAudio.LayoutFileColumns;
 begin
-  ResizeGridColumns(sgFiles, [7, 1]);
+  ResizeGridColumns(sgFiles, [7, 1, 1, 1, 1, 1, 2]);
 end; // LayoutFileColumns
 
 //***************************************************************************
@@ -852,9 +913,10 @@ begin
     DataModule1.query.Close;
     DataModule1.query.SQL.Text :=
       'INSERT INTO audio (title, path, fileHash, alternateTitle, ' +
-      'performer, notes) ' +
+      'performer, notes, chanter, bagpipes, drums, harmonies, otherInstruments) ' +
       'VALUES (:title, :path, :fileHash, :alternateTitle, ' +
-      ':performer, :notes)';
+      ':performer, :notes, ' +
+      ':chanter, :bagpipes, :drums, :harmonies, :otherInstruments)';
     DataModule1.query.ParamByName('title').AsString := fileName;
     DataModule1.query.ParamByName('path').AsString := filePath;
     DataModule1.query.ParamByName('fileHash').AsString := fileHash;
@@ -863,6 +925,11 @@ begin
     DataModule1.query.ParamByName('performer').AsString :=
       Trim(ePerformer.Text);
     DataModule1.query.ParamByName('notes').AsString := memNotes.Text;
+    DataModule1.query.ParamByName('chanter').AsInteger := Integer(cbChanter.IsChecked);
+    DataModule1.query.ParamByName('bagpipes').AsInteger := Integer(cbBagpipes.IsChecked);
+    DataModule1.query.ParamByName('drums').AsInteger := Integer(cbDrums.IsChecked);
+    DataModule1.query.ParamByName('harmonies').AsInteger := Integer(cbHarmonies.IsChecked);
+    DataModule1.query.ParamByName('otherInstruments').AsInteger := Integer(cbOtherInstruments.IsChecked);
   end // if
   else
   begin
@@ -875,7 +942,9 @@ begin
       'UPDATE audio ' +
       'SET title = :title, path = :path, fileHash = :fileHash, ' +
       'alternateTitle = :alternateTitle, ' +
-      'performer = :performer, notes = :notes ' +
+      'performer = :performer, notes = :notes, ' +
+      'chanter = :chanter, bagpipes = :bagpipes,' +
+      'drums = :drums, harmonies = :harmonies, otherInstruments = :otherInstruments ' +
       'WHERE id = :id';
     DataModule1.query.ParamByName('title').AsString := fileName;
     DataModule1.query.ParamByName('path').AsString := filePath;
@@ -886,6 +955,11 @@ begin
       Trim(ePerformer.Text);
     DataModule1.query.ParamByName('notes').AsString := memNotes.Text;
     DataModule1.query.ParamByName('id').AsLargeInt := savedId;
+    DataModule1.query.ParamByName('chanter').AsInteger := Integer(cbChanter.IsChecked);
+    DataModule1.query.ParamByName('bagpipes').AsInteger := Integer(cbBagpipes.IsChecked);
+    DataModule1.query.ParamByName('drums').AsInteger := Integer(cbDrums.IsChecked);
+    DataModule1.query.ParamByName('harmonies').AsInteger := Integer(cbHarmonies.IsChecked);
+    DataModule1.query.ParamByName('otherInstruments').AsInteger := Integer(cbOtherInstruments.IsChecked);
   end; // else
   DataModule1.query.ExecSQL;
 

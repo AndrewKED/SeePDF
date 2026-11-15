@@ -35,11 +35,56 @@ object fManageAudio: TfManageAudio
     OnSelChanged = sgFilesSelChanged
     OnCellClick = sgFilesCellClick
     OnCellDblClick = sgFilesCellDblClick
-    Viewport.Width = 1054.000000000000000000
-    Viewport.Height = 235.000000000000000000
+    Viewport.Width = 1034.000000000000000000
+    Viewport.Height = 210.000000000000000000
     object scTitle: TStringColumn
       HorzAlign = Center
       Header = 'Name (ascending alphabetically)'
+      HeaderSettings.StyledSettings = [Family, Size, FontColor]
+      HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
+      HeaderSettings.TextSettings.WordWrap = False
+      HeaderSettings.TextSettings.HorzAlign = Center
+      ReadOnly = True
+    end
+    object ccChanter: TStringColumn
+      HorzAlign = Center
+      Header = 'Chanters'
+      HeaderSettings.StyledSettings = [Family, Size, FontColor]
+      HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
+      HeaderSettings.TextSettings.WordWrap = False
+      HeaderSettings.TextSettings.HorzAlign = Center
+      ReadOnly = True
+    end
+    object ccBagpipes: TStringColumn
+      HorzAlign = Center
+      Header = 'Bagpipes'
+      HeaderSettings.StyledSettings = [Family, Size, FontColor]
+      HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
+      HeaderSettings.TextSettings.WordWrap = False
+      HeaderSettings.TextSettings.HorzAlign = Center
+      ReadOnly = True
+    end
+    object ccDrums: TStringColumn
+      HorzAlign = Center
+      Header = 'Drums'
+      HeaderSettings.StyledSettings = [Family, Size, FontColor]
+      HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
+      HeaderSettings.TextSettings.WordWrap = False
+      HeaderSettings.TextSettings.HorzAlign = Center
+      ReadOnly = True
+    end
+    object ccHarmonies: TStringColumn
+      HorzAlign = Center
+      Header = 'Harmonies'
+      HeaderSettings.StyledSettings = [Family, Size, FontColor]
+      HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
+      HeaderSettings.TextSettings.WordWrap = False
+      HeaderSettings.TextSettings.HorzAlign = Center
+      ReadOnly = True
+    end
+    object ccOtherInstruments: TStringColumn
+      HorzAlign = Center
+      Header = 'Other Instruments'
       HeaderSettings.StyledSettings = [Family, Size, FontColor]
       HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
       HeaderSettings.TextSettings.WordWrap = False
@@ -294,8 +339,8 @@ object fManageAudio: TfManageAudio
       Size.Height = 111.000000000000000000
       Size.PlatformDefault = False
       TabOrder = 5
-      Viewport.Width = 270.000000000000000000
-      Viewport.Height = 111.000000000000000000
+      Viewport.Width = 266.000000000000000000
+      Viewport.Height = 107.000000000000000000
     end
     object Name: TLabel
       Position.X = 20.000000000000000000
@@ -304,7 +349,7 @@ object fManageAudio: TfManageAudio
       Size.Height = 17.000000000000000000
       Size.PlatformDefault = False
       Text = 'Name'
-      TabOrder = 10
+      TabOrder = 11
     end
     object Label1: TLabel
       Position.X = 20.000000000000000000
@@ -313,7 +358,7 @@ object fManageAudio: TfManageAudio
       Size.Height = 17.000000000000000000
       Size.PlatformDefault = False
       Text = 'Alternative name/s'
-      TabOrder = 8
+      TabOrder = 9
     end
     object Label2: TLabel
       Position.X = 20.000000000000000000
@@ -342,7 +387,7 @@ object fManageAudio: TfManageAudio
       Size.Height = 17.000000000000000000
       Size.PlatformDefault = False
       Text = 'Notes'
-      TabOrder = 9
+      TabOrder = 10
     end
     object bOpenFile: TButton
       Position.X = 100.000000000000000000
@@ -357,22 +402,83 @@ object fManageAudio: TfManageAudio
     end
     object Label6: TLabel
       Position.X = 20.000000000000000000
-      Position.Y = 143.000000000000000000
+      Position.Y = 113.000000000000000000
       Size.Width = 111.000000000000000000
       Size.Height = 17.000000000000000000
       Size.PlatformDefault = False
-      Text = 'Performer'
-      TabOrder = 7
+      Text = 'Performer/s'
+      TabOrder = 8
     end
     object ePerformer: TEdit
       Touch.InteractiveGestures = [LongTap, DoubleTap]
       TabOrder = 4
       ReadOnly = True
       Position.X = 140.000000000000000000
-      Position.Y = 140.000000000000000000
+      Position.Y = 110.000000000000000000
       Size.Width = 356.000000000000000000
       Size.Height = 22.000000000000000000
       Size.PlatformDefault = False
+    end
+    object Label3: TLabel
+      Position.X = 20.000000000000000000
+      Position.Y = 143.000000000000000000
+      Size.Width = 111.000000000000000000
+      Size.Height = 17.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Instruments'
+      TabOrder = 7
+    end
+    object pInstruments: TPanel
+      Position.X = 140.000000000000000000
+      Position.Y = 140.000000000000000000
+      Size.Width = 516.000000000000000000
+      Size.Height = 26.000000000000000000
+      Size.PlatformDefault = False
+      TabOrder = 38
+      object cbChanter: TCheckBox
+        Position.Y = 2.000000000000000000
+        Size.Width = 100.000000000000000000
+        Size.Height = 19.000000000000000000
+        Size.PlatformDefault = False
+        TabOrder = 40
+        Text = 'Chanter'
+      end
+      object cbBagpipes: TCheckBox
+        Position.X = 100.000000000000000000
+        Position.Y = 2.000000000000000000
+        Size.Width = 100.000000000000000000
+        Size.Height = 19.000000000000000000
+        Size.PlatformDefault = False
+        TabOrder = 41
+        Text = 'Bagpipes'
+      end
+      object cbHarmonies: TCheckBox
+        Position.X = 300.000000000000000000
+        Position.Y = 2.000000000000000000
+        Size.Width = 100.000000000000000000
+        Size.Height = 19.000000000000000000
+        Size.PlatformDefault = False
+        TabOrder = 38
+        Text = 'Harmonies'
+      end
+      object cbOtherInstruments: TCheckBox
+        Position.X = 400.000000000000000000
+        Position.Y = 2.000000000000000000
+        Size.Width = 100.000000000000000000
+        Size.Height = 19.000000000000000000
+        Size.PlatformDefault = False
+        TabOrder = 37
+        Text = 'Other'
+      end
+      object cbDrums: TCheckBox
+        Position.X = 200.000000000000000000
+        Position.Y = 2.000000000000000000
+        Size.Width = 100.000000000000000000
+        Size.Height = 19.000000000000000000
+        Size.PlatformDefault = False
+        TabOrder = 39
+        Text = 'Drums'
+      end
     end
   end
 end
