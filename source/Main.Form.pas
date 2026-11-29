@@ -22,7 +22,7 @@ uses
   DX.Pdf.Viewer.FMX,
   DX.Pdf.Document,
   Pdf.PageTurn.Touch, CPDrv,
-  Footswitch.Serial;
+  Footswitch.Serial, FMX.Media;
 
 type
   TfMain = class(TForm)
@@ -32,6 +32,7 @@ type
     OpenDialog: TOpenDialog;
     cpDrv: TCommPortDriver;
     timEvents: TTimer;
+    MediaPlayer1: TMediaPlayer;
     procedure FormCreate(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
     procedure bMenuClick(Sender: TObject);
@@ -142,7 +143,9 @@ begin
   try
     if ((fManagePDFs.ShowModal = mrOk) and
         (fManagePDFs.SelectedFilePath <> '')) then
+    begin
       LoadPdfFile(fManagePDFs.SelectedFilePath);
+    end; // if
   finally
     FreeAndNil(fManagePDFs);
   end; // try
@@ -166,11 +169,13 @@ begin
   try
     if ((fManageAudio.ShowModal = mrOk) and
         (fManageAudio.SelectedFilePath <> '')) then
+    begin
       LoadPdfFile(fManageAudio.SelectedFilePath);
+    end; // if
   finally
     FreeAndNil(fManageAudio);
   end; // try
-end; // ManagePDFs
+end; // ManageAudio
 
 //***************************************************************************
 //

@@ -40,7 +40,8 @@ object fManagePDFs: TfManagePDFs
     object scTitle: TStringColumn
       HorzAlign = Center
       Header = 'Name (ascending alphabetically)'
-      HeaderSettings.StyledSettings = [Family, Size, FontColor]
+      HeaderSettings.StyledSettings = [Family, FontColor]
+      HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
       HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
       HeaderSettings.TextSettings.WordWrap = False
       HeaderSettings.TextSettings.HorzAlign = Center
@@ -49,7 +50,8 @@ object fManagePDFs: TfManagePDFs
     object scTimeSignature: TStringColumn
       HorzAlign = Center
       Header = 'Time signature'
-      HeaderSettings.StyledSettings = [Family, Size, FontColor]
+      HeaderSettings.StyledSettings = [Family, FontColor]
+      HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
       HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
       HeaderSettings.TextSettings.WordWrap = False
       HeaderSettings.TextSettings.HorzAlign = Center
@@ -58,7 +60,8 @@ object fManagePDFs: TfManagePDFs
     object scAudio: TStringColumn
       HorzAlign = Center
       Header = 'Linked audio'
-      HeaderSettings.StyledSettings = [Family, Size, FontColor]
+      HeaderSettings.StyledSettings = [Family, FontColor]
+      HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
       HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
       HeaderSettings.TextSettings.WordWrap = False
       HeaderSettings.TextSettings.HorzAlign = Center
@@ -181,6 +184,7 @@ object fManagePDFs: TfManagePDFs
         TextSettings.Trimming = None
         ParentShowHint = False
         ShowHint = True
+        OnClick = bAudioClick
       end
       object bClose: TButton
         Align = Right

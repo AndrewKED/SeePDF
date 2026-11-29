@@ -110,7 +110,7 @@ uses
 {$IFDEF MSWINDOWS}
   WinApi.Windows,
 {$ENDIF}
-  Constants, Configuration, Data,
+  Constants, Configuration, Data, PlayAudio.Form,
   Hash_Ops, FMX.Grid_Ops, Str_Ops;
 
 {$R *.fmx}
@@ -796,12 +796,18 @@ procedure TfManageAudio.sgFilesCellDblClick(const Column: TColumn;
 var
   rootDir : String;
   storedPath : String;
+  fPlayAudio : TfPlayAudio;
 
 begin
   if editingRecord then
+  begin
     Exit;
+  end; // if
+
   if (Row < 0) or (Row >= Length(recordDetails)) then
+  begin
     Exit;
+  end; // if
 
   storedPath := Trim(recordDetails[Row].Path);
   if storedPath = '' then
@@ -812,9 +818,13 @@ begin
 
   rootDir := progConfig.ReadString('Files', 'Audio Dir', TPath.GetDocumentsPath);
   if TPath.IsRelativePath(storedPath) then
-    FselectedFilePath := TPath.Combine(rootDir, storedPath)
+  begin
+    FselectedFilePath := TPath.Combine(rootDir, storedPath);
+  end // if
   else
+  begin
     FselectedFilePath := storedPath;
+  end; // else
 
   if not TFile.Exists(selectedFilePath) then
   begin
@@ -823,7 +833,13 @@ begin
     Exit;
   end; // if
 
-  ModalResult := mrOk;
+  fPlayAudio := TfPlayAudio.Create(self);
+  try
+    fPlayAudio.PlayFile(FselectedFilePath, sgFiles.Cells[0, Row]);
+    fPlayAudio.ShowModal;
+  finally
+    fPlayAudio.Free;
+  end;
 end; // sgFilesCellDblClick
 
 //***************************************************************************

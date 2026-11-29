@@ -40,7 +40,8 @@ object fManageAudio: TfManageAudio
     object scTitle: TStringColumn
       HorzAlign = Center
       Header = 'Name (ascending alphabetically)'
-      HeaderSettings.StyledSettings = [Family, Size, FontColor]
+      HeaderSettings.StyledSettings = [Family, FontColor]
+      HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
       HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
       HeaderSettings.TextSettings.WordWrap = False
       HeaderSettings.TextSettings.HorzAlign = Center
@@ -49,7 +50,8 @@ object fManageAudio: TfManageAudio
     object ccChanter: TStringColumn
       HorzAlign = Center
       Header = 'Chanters'
-      HeaderSettings.StyledSettings = [Family, Size, FontColor]
+      HeaderSettings.StyledSettings = [Family, FontColor]
+      HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
       HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
       HeaderSettings.TextSettings.WordWrap = False
       HeaderSettings.TextSettings.HorzAlign = Center
@@ -58,7 +60,8 @@ object fManageAudio: TfManageAudio
     object ccBagpipes: TStringColumn
       HorzAlign = Center
       Header = 'Bagpipes'
-      HeaderSettings.StyledSettings = [Family, Size, FontColor]
+      HeaderSettings.StyledSettings = [Family, FontColor]
+      HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
       HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
       HeaderSettings.TextSettings.WordWrap = False
       HeaderSettings.TextSettings.HorzAlign = Center
@@ -67,7 +70,8 @@ object fManageAudio: TfManageAudio
     object ccDrums: TStringColumn
       HorzAlign = Center
       Header = 'Drums'
-      HeaderSettings.StyledSettings = [Family, Size, FontColor]
+      HeaderSettings.StyledSettings = [Family, FontColor]
+      HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
       HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
       HeaderSettings.TextSettings.WordWrap = False
       HeaderSettings.TextSettings.HorzAlign = Center
@@ -76,7 +80,8 @@ object fManageAudio: TfManageAudio
     object ccHarmonies: TStringColumn
       HorzAlign = Center
       Header = 'Harmonies'
-      HeaderSettings.StyledSettings = [Family, Size, FontColor]
+      HeaderSettings.StyledSettings = [Family, FontColor]
+      HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
       HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
       HeaderSettings.TextSettings.WordWrap = False
       HeaderSettings.TextSettings.HorzAlign = Center
@@ -85,18 +90,18 @@ object fManageAudio: TfManageAudio
     object ccOtherInstruments: TStringColumn
       HorzAlign = Center
       Header = 'Other Instruments'
-      HeaderSettings.StyledSettings = [Family, Size, FontColor]
+      HeaderSettings.StyledSettings = [Family, FontColor]
+      HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
       HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
-      HeaderSettings.TextSettings.WordWrap = False
       HeaderSettings.TextSettings.HorzAlign = Center
       ReadOnly = True
     end
     object scPDF: TStringColumn
       HorzAlign = Center
       Header = 'Linked PDF'
-      HeaderSettings.StyledSettings = [Family, Size, FontColor]
+      HeaderSettings.StyledSettings = [Family, FontColor]
+      HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
       HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
-      HeaderSettings.TextSettings.WordWrap = False
       HeaderSettings.TextSettings.HorzAlign = Center
       ReadOnly = True
     end
@@ -233,7 +238,7 @@ object fManageAudio: TfManageAudio
         Size.Height = 80.000000000000000000
         Size.PlatformDefault = False
         TabOrder = 2
-        Text = #63729
+        Text = #61515
         TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
         TextSettings.Font.Size = 30.000000000000000000
         TextSettings.Trimming = None

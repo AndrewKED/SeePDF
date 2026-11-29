@@ -60,6 +60,10 @@ object fMain: TfMain
     Left = 465
     Top = 155
   end
+  object MediaPlayer1: TMediaPlayer
+    Left = 315
+    Top = 280
+  end
   object cpDrv: TCommPortDriver
     Port = pnCustom
     PortName = '\\.\COM5'

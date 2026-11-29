@@ -32,7 +32,9 @@ uses
   About.Form in 'source\About.Form.pas' {fAbout},
   App_Ops in '..\..\DUnits12\App_Ops.pas',
   Footswitch.Serial in 'source\Footswitch.Serial.pas',
-  ManagePDFs.Form in 'source\ManagePDFs.Form.pas' {fManagePDFs};
+  ManagePDFs.Form in 'source\ManagePDFs.Form.pas' {fManagePDFs},
+  PlayAudio.Form in 'source\PlayAudio.Form.pas' {fPlayAudio},
+  Character_Ops in '..\..\DUnits12\Character_Ops.pas';
 
 {$R *.res}
 var
@@ -64,7 +66,6 @@ visible.
     Application.Initialize;
     Application.CreateForm(TfMain, fMain);
   Application.CreateForm(TDataModule1, DataModule1);
-  Application.CreateForm(TfManagePDFs, fManagePDFs);
   Application.Run;
   end // if
   else

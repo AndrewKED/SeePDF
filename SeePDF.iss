@@ -1,5 +1,5 @@
 #define MyAppName "SeePDF"
-#define MyAppVersion "1.2.0"
+#define MyAppVersion "1.3.0"
 #define Year GetDateTimeString('yyyy', '', '');
 #define MyAppPublisher "KED Software"
 
@@ -37,5 +37,4 @@ Filename: "{app}\SeePDF.exe"; Description: "Launch application"; Flags: postinst
 
 [Icons]
 Name: "{group}\SeePDF"; Filename: "{app}\SeePDF.exe"; Comment: "Music score browser";
-Name: "{commonstartup}\SeePDF"; Filename: "{app}\SeePDF.exe"; Comment: "Music score browser";
 Name: "{commondesktop}\SeePDF"; Filename: "{app}\SeePDF.exe"; Comment: "Music score browser";

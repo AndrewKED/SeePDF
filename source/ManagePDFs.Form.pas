@@ -61,6 +61,7 @@ type
     procedure bViewClick(Sender: TObject);
     procedure cbGenrePopup(Sender: TObject);
     procedure bDeleteClick(Sender: TObject);
+    procedure bAudioClick(Sender: TObject);
   private
     { Private declarations }
     type
@@ -502,6 +503,30 @@ begin
 
   bOpenFile.SetFocus;
   bOpenFileClick(Sender);
+end;
+
+//***************************************************************************
+//
+//  OPERATION :
+//
+//  I/P       :
+//
+//  O/P       :
+//
+//***************************************************************************
+procedure TfManagePDFs.bAudioClick(Sender: TObject);
+begin
+  if editingRecord then
+  begin
+    Exit;
+  end; // if
+
+//  fPDFAudioLink := TPDFAudioLink.Create(self);
+//  try
+//    fPDFAudioLink.ShowModal;
+//  finally
+//    PDFAudioLink.Free;
+//  end;
 end;
 
 //***************************************************************************
