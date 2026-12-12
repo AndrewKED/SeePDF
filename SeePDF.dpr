@@ -36,7 +36,8 @@ uses
   PlayAudio.Form in 'source\PlayAudio.Form.pas' {fPlayAudio},
   Character_Ops in '..\..\DUnits12\Character_Ops.pas',
   Score.Annotations in 'source\Score.Annotations.pas',
-  Pdf.Markup.Overlay in 'source\Pdf.Markup.Overlay.pas';
+  Pdf.Markup.Overlay in 'source\Pdf.Markup.Overlay.pas',
+  TextAnnotation.Form in 'source\TextAnnotation.Form.pas' {fTextAnnotation};
 
 {$R *.res}
 var
@@ -68,6 +69,7 @@ visible.
     Application.Initialize;
     Application.CreateForm(TfMain, fMain);
   Application.CreateForm(TDataModule1, DataModule1);
+  Application.CreateForm(TfTextAnnotation, fTextAnnotation);
   Application.Run;
   end // if
   else

@@ -1,0 +1,179 @@
+object fTextAnnotation: TfTextAnnotation
+  Left = 0
+  Top = 0
+  Caption = 'Form1'
+  ClientHeight = 276
+  ClientWidth = 640
+  FormFactor.Width = 320
+  FormFactor.Height = 480
+  FormFactor.Devices = [Desktop]
+  OnCreate = FormCreate
+  DesignerMasterStyle = 0
+  object Panel1: TPanel
+    Align = Right
+    Position.X = 490.000000000000000000
+    Size.Width = 150.000000000000000000
+    Size.Height = 276.000000000000000000
+    Size.PlatformDefault = False
+    TabOrder = 0
+    object bDone: TButton
+      Align = Center
+      StyledSettings = [Style, FontColor]
+      ModalResult = 1
+      Size.Width = 40.000000000000000000
+      Size.Height = 40.000000000000000000
+      Size.PlatformDefault = False
+      TabOrder = 1
+      Text = #61452
+      TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+      TextSettings.Font.Size = 18.000000000000000000
+      TextSettings.Trimming = None
+      OnClick = bDoneClick
+    end
+    object bCancel: TButton
+      StyledSettings = [Style, FontColor]
+      ModalResult = 2
+      Position.X = 55.000000000000000000
+      Position.Y = 183.000000000000000000
+      Size.Width = 40.000000000000000000
+      Size.Height = 40.000000000000000000
+      Size.PlatformDefault = False
+      TabOrder = 0
+      Text = 'X'
+      TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+      TextSettings.Font.Size = 18.000000000000000000
+      TextSettings.Trimming = None
+      OnClick = bCancelClick
+    end
+  end
+  object Panel2: TPanel
+    Align = Client
+    Size.Width = 490.000000000000000000
+    Size.Height = 276.000000000000000000
+    Size.PlatformDefault = False
+    TabOrder = 1
+    object memEntry: TMemo
+      Touch.InteractiveGestures = [Pan, LongTap, DoubleTap]
+      DataDetectorTypes = []
+      Align = Client
+      Size.Width = 490.000000000000000000
+      Size.Height = 230.000000000000000000
+      Size.PlatformDefault = False
+      TabOrder = 0
+      Viewport.Width = 486.000000000000000000
+      Viewport.Height = 226.000000000000000000
+    end
+    object Panel4: TPanel
+      Align = Top
+      Size.Width = 490.000000000000000000
+      Size.Height = 46.000000000000000000
+      Size.PlatformDefault = False
+      TabOrder = 1
+      object bEnlargeFont: TButton
+        Align = Left
+        StyledSettings = [Style, FontColor]
+        Margins.Left = 20.000000000000000000
+        Margins.Top = 3.000000000000000000
+        Margins.Right = 20.000000000000000000
+        Margins.Bottom = 3.000000000000000000
+        Position.X = 20.000000000000000000
+        Position.Y = 3.000000000000000000
+        Size.Width = 40.000000000000000000
+        Size.Height = 40.000000000000000000
+        Size.PlatformDefault = False
+        TabOrder = 2
+        Text = #61489
+        TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+        TextSettings.Font.Size = 24.000000000000000000
+        TextSettings.Trimming = None
+        OnClick = bEnlargeFontClick
+      end
+      object bDecreaseFont: TButton
+        Align = Left
+        StyledSettings = [Style, FontColor]
+        Margins.Top = 3.000000000000000000
+        Margins.Right = 20.000000000000000000
+        Margins.Bottom = 3.000000000000000000
+        Position.X = 80.000000000000000000
+        Position.Y = 3.000000000000000000
+        Size.Width = 40.000000000000000000
+        Size.Height = 40.000000000000000000
+        Size.PlatformDefault = False
+        TabOrder = 1
+        Text = #61489
+        TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+        TextSettings.Font.Size = 11.000000000000000000
+        TextSettings.Trimming = None
+        OnClick = bDecreaseFontClick
+      end
+      object sbBold: TSpeedButton
+        Align = Left
+        StyledSettings = [Style, FontColor]
+        Margins.Top = 3.000000000000000000
+        Margins.Right = 20.000000000000000000
+        Margins.Bottom = 3.000000000000000000
+        Position.X = 140.000000000000000000
+        Position.Y = 3.000000000000000000
+        Size.Width = 40.000000000000000000
+        Size.Height = 40.000000000000000000
+        Size.PlatformDefault = False
+        Text = #61490
+        TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+        TextSettings.Font.Size = 18.000000000000000000
+        TextSettings.Trimming = None
+        OnClick = sbBoldClick
+      end
+      object sbItalic: TSpeedButton
+        Align = Left
+        StyledSettings = [Style, FontColor]
+        Margins.Top = 3.000000000000000000
+        Margins.Right = 20.000000000000000000
+        Margins.Bottom = 3.000000000000000000
+        Position.X = 200.000000000000000000
+        Position.Y = 3.000000000000000000
+        Size.Width = 40.000000000000000000
+        Size.Height = 40.000000000000000000
+        Size.PlatformDefault = False
+        Text = #61491
+        TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+        TextSettings.Font.Size = 18.000000000000000000
+        TextSettings.Trimming = None
+        OnClick = sbItalicClick
+      end
+      object sbUnderline: TSpeedButton
+        Align = Left
+        StyledSettings = [Style, FontColor]
+        Margins.Top = 3.000000000000000000
+        Margins.Right = 20.000000000000000000
+        Margins.Bottom = 3.000000000000000000
+        Position.X = 260.000000000000000000
+        Position.Y = 3.000000000000000000
+        Size.Width = 40.000000000000000000
+        Size.Height = 40.000000000000000000
+        Size.PlatformDefault = False
+        Text = #61645
+        TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+        TextSettings.Font.Size = 18.000000000000000000
+        TextSettings.Trimming = None
+        OnClick = sbUnderlineClick
+      end
+      object sbStrikethrough: TSpeedButton
+        Align = Left
+        StyledSettings = [Style, FontColor]
+        Margins.Top = 3.000000000000000000
+        Margins.Right = 20.000000000000000000
+        Margins.Bottom = 3.000000000000000000
+        Position.X = 320.000000000000000000
+        Position.Y = 3.000000000000000000
+        Size.Width = 40.000000000000000000
+        Size.Height = 40.000000000000000000
+        Size.PlatformDefault = False
+        Text = #61644
+        TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+        TextSettings.Font.Size = 18.000000000000000000
+        TextSettings.Trimming = None
+        OnClick = sbStrikethroughClick
+      end
+    end
+  end
+end

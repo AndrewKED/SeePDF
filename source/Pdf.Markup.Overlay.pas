@@ -21,7 +21,12 @@ uses
   Score.Annotations;
 
 type
-  TPdfMarkupTool = (pmtNone, pmtPen, pmtErase);
+  TPdfMarkupTool = (pmtNone, pmtPen, pmtErase, pmtText, pmtMove);
+
+  TPdfMarkupTextPlaceEvent = procedure(Sender: TObject;
+    const APagePt: TAnnotationPoint; APageHeightPx: Single) of object;
+
+  TMarkupSelectionKind = (mskNone, mskStroke, mskText);
 
   TPdfMarkupOverlay = class(TControl)
   private
@@ -37,6 +42,13 @@ type
     FLastPoint: TAnnotationPoint;
     FMinPointDist: Single;
     FEraseHitRadius: Single;
+    FOnTextPlace: TPdfMarkupTextPlaceEvent;
+    FSelKind: TMarkupSelectionKind;
+    FSelId: string;
+    FMoving: Boolean;
+    FMoveStart: TAnnotationPoint;
+    FDragDX: Single;
+    FDragDY: Single;
     procedure SetViewer(const AValue: TPdfViewer);
     procedure SetAnnotations(const AValue: TScoreAnnotations);
     procedure SetPageIndex(const AValue: Integer);
@@ -48,6 +60,23 @@ type
     procedure EraseAt(const APagePt: TAnnotationPoint);
     procedure CapturePointer;
     procedure ReleasePointer;
+    procedure ClearSelection;
+    procedure CancelMoveDrag;
+    function ResolveSelection(out AStroke: TAnnotationStroke;
+      out AText: TAnnotationText): Boolean;
+    function PageBoundsToScreen(const APageBounds, APageRect: TRectF): TRectF;
+    function ExpandGrabRect(const AScreenBounds: TRectF): TRectF;
+    function SelectionGrabRect(const APageRect: TRectF;
+      out ARect: TRectF): Boolean;
+    function HitTestSelect(const AScreenPt: TPointF; const APageRect: TRectF;
+      out AKind: TMarkupSelectionKind; out AId: string): Boolean;
+    procedure BeginMoveDrag(const APagePt: TAnnotationPoint);
+    procedure UpdateMoveDrag(const APagePt: TAnnotationPoint;
+      const APageRect: TRectF);
+    procedure EndMoveDrag;
+    procedure HandleMoveMouseDown(const APagePt: TAnnotationPoint;
+      const AScreenPt: TPointF; const APageRect: TRectF);
+    procedure ClampDragDelta(const APageBounds: TRectF; var ADX, ADY: Single);
   protected
     procedure Paint; override;
     procedure Resize; override;
@@ -56,6 +85,8 @@ type
     procedure MouseMove(Shift: TShiftState; X, Y: Single); override;
     procedure MouseUp(Button: TMouseButton; Shift: TShiftState;
       X, Y: Single); override;
+    procedure KeyDown(var Key: Word; var KeyChar: System.WideChar;
+      Shift: TShiftState); override;
   public
     constructor Create(AOwner: TComponent); override;
     function GetPageDisplayRect(out ARect: TRectF): Boolean;
@@ -73,6 +104,7 @@ type
     property CaptureEnabled: Boolean read FCaptureEnabled write SetCaptureEnabled;
     property PenColor: TAlphaColor read FPenColor write FPenColor;
     property PenWidth: Single read FPenWidth write FPenWidth;
+    property OnTextPlace: TPdfMarkupTextPlaceEvent read FOnTextPlace write FOnTextPlace;
   end;
 
 implementation
@@ -85,6 +117,8 @@ const
   CDefaultPenWidth = 0.004;
   CDefaultMinPointDist = 0.0025;
   CDefaultEraseHitRadius = 0.02;
+  CMinGrabPx = 40.0;
+  CMoveCommitEpsilon = 0.0005;
 
 //***************************************************************************
 //
@@ -109,9 +143,14 @@ begin
   FPenWidth := CDefaultPenWidth;
   FMinPointDist := CDefaultMinPointDist;
   FEraseHitRadius := CDefaultEraseHitRadius;
+  FSelKind := mskNone;
+  FSelId := '';
+  FMoving := False;
+  FDragDX := 0;
+  FDragDY := 0;
   HitTest := False;
   Stored := False;
-  CanFocus := False;
+  CanFocus := True;
 end; // Create
 
 //***************************************************************************
@@ -174,6 +213,8 @@ begin
   begin
     EndPenStroke;
   end; // if
+  CancelMoveDrag;
+  ClearSelection;
 
   FPageIndex := AValue;
   Refresh;
@@ -199,8 +240,14 @@ begin
   begin
     EndPenStroke;
   end; // if
+  CancelMoveDrag;
+  if AValue <> pmtMove then
+  begin
+    ClearSelection;
+  end; // if
 
   FTool := AValue;
+  Refresh;
 end; // SetTool
 
 //***************************************************************************
@@ -228,6 +275,8 @@ begin
   HitTest := AValue;
   if not AValue then
   begin
+    CancelMoveDrag;
+    ClearSelection;
     ReleasePointer;
   end; // if
 end; // SetCaptureEnabled
@@ -554,6 +603,7 @@ begin
     else
     begin
       FAnnotations.Dirty := True;
+      FAnnotations.RecordStrokeAdded(FPageIndex, FCurrentStroke);
     end; // else
   end; // if
 
@@ -573,6 +623,7 @@ end; // EndPenStroke
 procedure TPdfMarkupOverlay.EraseAt(const APagePt: TAnnotationPoint);
 var
   stroke: TAnnotationStroke;
+  textItem: TAnnotationText;
 
 begin
   if FAnnotations = nil then
@@ -586,6 +637,15 @@ begin
   begin
     FAnnotations.DeleteStroke(FPageIndex, stroke);
     Refresh;
+    Exit;
+  end; // if
+
+  textItem := FAnnotations.FindTextNear(FPageIndex, APagePt.X, APagePt.Y,
+    FEraseHitRadius);
+  if textItem <> nil then
+  begin
+    FAnnotations.DeleteText(FPageIndex, textItem);
+    Refresh;
   end; // if
 end; // EraseAt
 
@@ -597,6 +657,445 @@ end; // EraseAt
 //
 // O/P       : None
 //
+
+//***************************************************************************
+//
+// OPERATION : Clear the current move-tool selection.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TPdfMarkupOverlay.ClearSelection;
+begin
+  if (FSelKind = mskNone) and (FSelId = '') then
+  begin
+    Exit;
+  end; // if
+
+  FSelKind := mskNone;
+  FSelId := '';
+  FDragDX := 0;
+  FDragDY := 0;
+  Refresh;
+end; // ClearSelection
+
+//***************************************************************************
+//
+// OPERATION : Abort an in-progress drag without committing a move.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TPdfMarkupOverlay.CancelMoveDrag;
+begin
+  if not FMoving then
+  begin
+    Exit;
+  end; // if
+
+  FMoving := False;
+  FDragDX := 0;
+  FDragDY := 0;
+  ReleasePointer;
+  Refresh;
+end; // CancelMoveDrag
+
+//***************************************************************************
+//
+// OPERATION : Resolve the selected annotation pointers for the current page.
+//
+// I/P       : None
+//
+// O/P       : AStroke / AText - Selected objects when found.
+//
+//             Boolean - True when a live selected object exists.
+//
+//***************************************************************************
+function TPdfMarkupOverlay.ResolveSelection(out AStroke: TAnnotationStroke;
+  out AText: TAnnotationText): Boolean;
+begin
+  AStroke := nil;
+  AText := nil;
+  Result := False;
+  if (FAnnotations = nil) or (FSelKind = mskNone) or (FSelId = '') then
+  begin
+    Exit;
+  end; // if
+
+  case FSelKind of
+    mskStroke:
+      begin
+        AStroke := FAnnotations.FindStrokeById(FPageIndex, FSelId);
+        Result := AStroke <> nil;
+      end; // mskStroke
+    mskText:
+      begin
+        AText := FAnnotations.FindTextById(FPageIndex, FSelId);
+        Result := AText <> nil;
+      end; // mskText
+  else
+    begin
+      Result := False;
+    end; // else
+  end; // case
+
+  if not Result then
+  begin
+    FSelKind := mskNone;
+    FSelId := '';
+  end; // if
+end; // ResolveSelection
+
+//***************************************************************************
+//
+// OPERATION : Map a page-space bounds rect into overlay screen coordinates.
+//
+// I/P       : APageBounds : TRectF - Normalised page bounds.
+//
+//             APageRect : TRectF - Current page display rectangle.
+//
+// O/P       : TRectF - Screen-space bounds.
+//
+//***************************************************************************
+function TPdfMarkupOverlay.PageBoundsToScreen(const APageBounds,
+  APageRect: TRectF): TRectF;
+var
+  tl: TPointF;
+  br: TPointF;
+
+begin
+  tl := PageToScreen(APageBounds.Left, APageBounds.Top, APageRect);
+  br := PageToScreen(APageBounds.Right, APageBounds.Bottom, APageRect);
+  Result := RectF(tl.X, tl.Y, br.X, br.Y);
+end; // PageBoundsToScreen
+
+//***************************************************************************
+//
+// OPERATION : Expand a screen rect to at least the minimum touch grab size.
+//
+// I/P       : AScreenBounds : TRectF - Tight screen bounds of an object.
+//
+// O/P       : TRectF - Possibly expanded grab rectangle.
+//
+//***************************************************************************
+function TPdfMarkupOverlay.ExpandGrabRect(const AScreenBounds: TRectF): TRectF;
+var
+  cx: Single;
+  cy: Single;
+  halfW: Single;
+  halfH: Single;
+
+begin
+  Result := AScreenBounds;
+  if Result.Width < CMinGrabPx then
+  begin
+    cx := (Result.Left + Result.Right) * 0.5;
+    halfW := CMinGrabPx * 0.5;
+    Result.Left := cx - halfW;
+    Result.Right := cx + halfW;
+  end; // if
+  if Result.Height < CMinGrabPx then
+  begin
+    cy := (Result.Top + Result.Bottom) * 0.5;
+    halfH := CMinGrabPx * 0.5;
+    Result.Top := cy - halfH;
+    Result.Bottom := cy + halfH;
+  end; // if
+end; // ExpandGrabRect
+
+//***************************************************************************
+//
+// OPERATION : Build the (possibly oversized) grab rectangle for the selection.
+//
+// I/P       : APageRect : TRectF - Current page display rectangle.
+//
+// O/P       : ARect : TRectF - Screen-space grab rectangle.
+//
+//             Boolean - True when a selection exists.
+//
+//***************************************************************************
+function TPdfMarkupOverlay.SelectionGrabRect(const APageRect: TRectF;
+  out ARect: TRectF): Boolean;
+var
+  stroke: TAnnotationStroke;
+  textItem: TAnnotationText;
+  pageBounds: TRectF;
+
+begin
+  Result := False;
+  ARect := TRectF.Empty;
+  if not ResolveSelection(stroke, textItem) then
+  begin
+    Exit;
+  end; // if
+
+  if stroke <> nil then
+  begin
+    pageBounds := stroke.Bounds;
+  end // if
+  else
+  begin
+    pageBounds := textItem.Bounds;
+  end; // else
+
+  pageBounds.Offset(FDragDX, FDragDY);
+  ARect := ExpandGrabRect(PageBoundsToScreen(pageBounds, APageRect));
+  Result := True;
+end; // SelectionGrabRect
+
+//***************************************************************************
+//
+// OPERATION : Clamp a drag delta so object bounds remain inside the page.
+//
+// I/P       : APageBounds : TRectF - Object bounds before the drag.
+//
+//             ADX, ADY : Single - Proposed page-space deltas (updated).
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TPdfMarkupOverlay.ClampDragDelta(const APageBounds: TRectF;
+  var ADX, ADY: Single);
+begin
+  if APageBounds.Left + ADX < 0 then
+  begin
+    ADX := -APageBounds.Left;
+  end; // if
+  if APageBounds.Right + ADX > 1 then
+  begin
+    ADX := 1 - APageBounds.Right;
+  end; // if
+  if APageBounds.Top + ADY < 0 then
+  begin
+    ADY := -APageBounds.Top;
+  end; // if
+  if APageBounds.Bottom + ADY > 1 then
+  begin
+    ADY := 1 - APageBounds.Bottom;
+  end; // if
+end; // ClampDragDelta
+
+//***************************************************************************
+//
+// OPERATION : Hit-test annotations for move selection, preferring topmost.
+//
+// I/P       : AScreenPt : TPointF - Pointer position in overlay coordinates.
+//
+//             APageRect : TRectF - Current page display rectangle.
+//
+// O/P       : AKind / AId - Selected entity when Result is True.
+//
+//             Boolean - True when an object grab rect contains the point.
+//
+//***************************************************************************
+function TPdfMarkupOverlay.HitTestSelect(const AScreenPt: TPointF;
+  const APageRect: TRectF; out AKind: TMarkupSelectionKind;
+  out AId: string): Boolean;
+var
+  page: TAnnotationPage;
+  stroke: TAnnotationStroke;
+  textItem: TAnnotationText;
+  grab: TRectF;
+  i: Integer;
+
+begin
+  Result := False;
+  AKind := mskNone;
+  AId := '';
+  if (FAnnotations = nil) or
+     (not FAnnotations.Pages.TryGetValue(FPageIndex, page)) or
+     (page = nil) then
+  begin
+    Exit;
+  end; // if
+
+  for i := page.Texts.Count - 1 downto 0 do
+  begin
+    textItem := page.Texts[i];
+    grab := ExpandGrabRect(PageBoundsToScreen(textItem.Bounds, APageRect));
+    if grab.Contains(AScreenPt) then
+    begin
+      AKind := mskText;
+      AId := textItem.Id;
+      Result := True;
+      Exit;
+    end; // if
+  end; // for
+
+  for i := page.Strokes.Count - 1 downto 0 do
+  begin
+    stroke := page.Strokes[i];
+    grab := ExpandGrabRect(PageBoundsToScreen(stroke.Bounds, APageRect));
+    if grab.Contains(AScreenPt) then
+    begin
+      AKind := mskStroke;
+      AId := stroke.Id;
+      Result := True;
+      Exit;
+    end; // if
+  end; // for
+end; // HitTestSelect
+
+//***************************************************************************
+//
+// OPERATION : Start dragging the current selection from a page point.
+//
+// I/P       : APagePt : TAnnotationPoint - Pointer position in page space.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TPdfMarkupOverlay.BeginMoveDrag(const APagePt: TAnnotationPoint);
+begin
+  FMoving := True;
+  FMoveStart := APagePt;
+  FDragDX := 0;
+  FDragDY := 0;
+  CapturePointer;
+  SetFocus;
+end; // BeginMoveDrag
+
+//***************************************************************************
+//
+// OPERATION : Update the live drag offset for the selected object.
+//
+// I/P       : APagePt : TAnnotationPoint - Current pointer page position.
+//
+//             APageRect : TRectF - Current page display rectangle.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TPdfMarkupOverlay.UpdateMoveDrag(const APagePt: TAnnotationPoint;
+  const APageRect: TRectF);
+var
+  stroke: TAnnotationStroke;
+  textItem: TAnnotationText;
+  bounds: TRectF;
+  dx: Single;
+  dy: Single;
+
+begin
+  if (not FMoving) or (not ResolveSelection(stroke, textItem)) then
+  begin
+    Exit;
+  end; // if
+
+  dx := APagePt.X - FMoveStart.X;
+  dy := APagePt.Y - FMoveStart.Y;
+  if stroke <> nil then
+  begin
+    bounds := stroke.Bounds;
+  end // if
+  else
+  begin
+    bounds := textItem.Bounds;
+  end; // else
+  ClampDragDelta(bounds, dx, dy);
+  FDragDX := dx;
+  FDragDY := dy;
+  Refresh;
+end; // UpdateMoveDrag
+
+//***************************************************************************
+//
+// OPERATION : Commit the drag as a single undoable move, or cancel if tiny.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TPdfMarkupOverlay.EndMoveDrag;
+var
+  stroke: TAnnotationStroke;
+  textItem: TAnnotationText;
+  dx: Single;
+  dy: Single;
+
+begin
+  if not FMoving then
+  begin
+    Exit;
+  end; // if
+
+  dx := FDragDX;
+  dy := FDragDY;
+  FMoving := False;
+  FDragDX := 0;
+  FDragDY := 0;
+  ReleasePointer;
+
+  if (Abs(dx) < CMoveCommitEpsilon) and (Abs(dy) < CMoveCommitEpsilon) then
+  begin
+    Refresh;
+    Exit;
+  end; // if
+
+  if (FAnnotations = nil) or (not ResolveSelection(stroke, textItem)) then
+  begin
+    Refresh;
+    Exit;
+  end; // if
+
+  if stroke <> nil then
+  begin
+    FAnnotations.MoveStroke(FPageIndex, stroke, dx, dy);
+  end // if
+  else
+  begin
+    FAnnotations.MoveText(FPageIndex, textItem, dx, dy);
+  end; // else
+  Refresh;
+end; // EndMoveDrag
+
+//***************************************************************************
+//
+// OPERATION : Select or begin dragging under the move tool.
+//
+// I/P       : APagePt : TAnnotationPoint - Pointer in page space.
+//
+//             AScreenPt : TPointF - Pointer in overlay coordinates.
+//
+//             APageRect : TRectF - Current page display rectangle.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TPdfMarkupOverlay.HandleMoveMouseDown(const APagePt: TAnnotationPoint;
+  const AScreenPt: TPointF; const APageRect: TRectF);
+var
+  grab: TRectF;
+  kind: TMarkupSelectionKind;
+  id: string;
+
+begin
+  SetFocus;
+
+  if SelectionGrabRect(APageRect, grab) and grab.Contains(AScreenPt) then
+  begin
+    BeginMoveDrag(APagePt);
+    Exit;
+  end; // if
+
+  if HitTestSelect(AScreenPt, APageRect, kind, id) then
+  begin
+    FSelKind := kind;
+    FSelId := id;
+    FDragDX := 0;
+    FDragDY := 0;
+    Refresh;
+  end // if
+  else
+  begin
+    ClearSelection;
+  end; // else
+end; // HandleMoveMouseDown
+
 //***************************************************************************
 procedure TPdfMarkupOverlay.MouseDown(Button: TMouseButton; Shift: TShiftState;
   X, Y: Single);
@@ -633,6 +1132,17 @@ begin
       begin
         EraseAt(pagePt);
       end; // pmtErase
+    pmtText:
+      begin
+        if Assigned(FOnTextPlace) then
+        begin
+          FOnTextPlace(Self, pagePt, pageRect.Height);
+        end; // if
+      end; // pmtText
+    pmtMove:
+      begin
+        HandleMoveMouseDown(pagePt, TPointF.Create(X, Y), pageRect);
+      end; // pmtMove
   else
     begin
       // no tool
@@ -657,7 +1167,7 @@ var
 begin
   inherited;
 
-  if (not FCaptureEnabled) or (not FDrawing) or (FTool <> pmtPen) then
+  if not FCaptureEnabled then
   begin
     Exit;
   end; // if
@@ -670,7 +1180,17 @@ begin
   pagePt := ScreenToPage(TPointF.Create(X, Y), pageRect);
   pagePt.X := EnsureRange(pagePt.X, 0, 1);
   pagePt.Y := EnsureRange(pagePt.Y, 0, 1);
-  ContinuePenStroke(pagePt);
+
+  if FMoving and (FTool = pmtMove) then
+  begin
+    UpdateMoveDrag(pagePt, pageRect);
+    Exit;
+  end; // if
+
+  if FDrawing and (FTool = pmtPen) then
+  begin
+    ContinuePenStroke(pagePt);
+  end; // if
 end; // MouseMove
 
 //***************************************************************************
@@ -692,11 +1212,47 @@ begin
     Exit;
   end; // if
 
+  if FMoving then
+  begin
+    EndMoveDrag;
+  end; // if
+
   if FDrawing then
   begin
     EndPenStroke;
   end; // if
 end; // MouseUp
+
+//***************************************************************************
+//
+// OPERATION : Escape cancels an in-progress move drag or clears selection.
+//
+// I/P       : Key, KeyChar, Shift - Standard FMX key arguments.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TPdfMarkupOverlay.KeyDown(var Key: Word; var KeyChar: System.WideChar;
+  Shift: TShiftState);
+begin
+  inherited;
+
+  if Key <> vkEscape then
+  begin
+    Exit;
+  end; // if
+
+  if FMoving then
+  begin
+    CancelMoveDrag;
+    Key := 0;
+  end // if
+  else if FSelKind <> mskNone then
+  begin
+    ClearSelection;
+    Key := 0;
+  end; // else if
+end; // KeyDown
 
 //***************************************************************************
 //
@@ -712,10 +1268,20 @@ var
   pageRect: TRectF;
   page: TAnnotationPage;
   stroke: TAnnotationStroke;
+  textItem: TAnnotationText;
   i: Integer;
   thickness: Single;
   p0: TPointF;
   p1: TPointF;
+  origin: TPointF;
+  fontSize: Single;
+  styles: TFontStyles;
+  lines: TArray<string>;
+  lineIndex: Integer;
+  lineHeight: Single;
+  ox: Single;
+  oy: Single;
+  grab: TRectF;
 
 begin
   inherited;
@@ -735,7 +1301,7 @@ begin
     Exit;
   end; // if
 
-  if (page = nil) or (page.Strokes.Count = 0) then
+  if page = nil then
   begin
     Exit;
   end; // if
@@ -751,6 +1317,14 @@ begin
       Continue;
     end; // if
 
+    ox := 0;
+    oy := 0;
+    if (FSelKind = mskStroke) and (stroke.Id = FSelId) then
+    begin
+      ox := FDragDX;
+      oy := FDragDY;
+    end; // if
+
     Canvas.Stroke.Color := stroke.Color;
     thickness := stroke.Width * pageRect.Width;
     if thickness < 1 then
@@ -761,11 +1335,78 @@ begin
 
     for i := 0 to stroke.Points.Count - 2 do
     begin
-      p0 := PageToScreen(stroke.Points[i], pageRect);
-      p1 := PageToScreen(stroke.Points[i + 1], pageRect);
+      p0 := PageToScreen(stroke.Points[i].X + ox, stroke.Points[i].Y + oy,
+        pageRect);
+      p1 := PageToScreen(stroke.Points[i + 1].X + ox,
+        stroke.Points[i + 1].Y + oy, pageRect);
       Canvas.DrawLine(p0, p1, 1.0);
     end; // for
   end; // for
+
+  Canvas.Fill.Kind := TBrushKind.Solid;
+  for textItem in page.Texts do
+  begin
+    if Trim(textItem.Text) = '' then
+    begin
+      Continue;
+    end; // if
+
+    ox := 0;
+    oy := 0;
+    if (FSelKind = mskText) and (textItem.Id = FSelId) then
+    begin
+      ox := FDragDX;
+      oy := FDragDY;
+    end; // if
+
+    origin := PageToScreen(textItem.X + ox, textItem.Y + oy, pageRect);
+    fontSize := textItem.Size * pageRect.Height;
+    if fontSize < 6 then
+    begin
+      fontSize := 6;
+    end; // if
+
+    styles := [];
+    if textItem.Bold then
+    begin
+      Include(styles, TFontStyle.fsBold);
+    end; // if
+    if textItem.Italic then
+    begin
+      Include(styles, TFontStyle.fsItalic);
+    end; // if
+    if textItem.Underline then
+    begin
+      Include(styles, TFontStyle.fsUnderline);
+    end; // if
+    if textItem.Strikeout then
+    begin
+      Include(styles, TFontStyle.fsStrikeOut);
+    end; // if
+
+    Canvas.Font.Size := fontSize;
+    Canvas.Font.Style := styles;
+    Canvas.Fill.Color := textItem.Color;
+    lineHeight := fontSize * 1.25;
+    lines := textItem.Text.Replace(#13#10, #10).Replace(#13, #10).Split([#10]);
+    for lineIndex := 0 to High(lines) do
+    begin
+      Canvas.FillText(
+        RectF(origin.X, origin.Y + lineIndex * lineHeight,
+          pageRect.Right, origin.Y + (lineIndex + 1) * lineHeight),
+        lines[lineIndex], False, 1, [], TTextAlign.Leading, TTextAlign.Leading);
+    end; // for
+  end; // for
+
+  if SelectionGrabRect(pageRect, grab) then
+  begin
+    Canvas.Stroke.Kind := TBrushKind.Solid;
+    Canvas.Stroke.Color := TAlphaColors.Black;
+    Canvas.Stroke.Thickness := 1;
+    Canvas.Stroke.Dash := TStrokeDash.Dash;
+    Canvas.DrawRect(grab, 0, 0, AllCorners, 1);
+    Canvas.Stroke.Dash := TStrokeDash.Solid;
+  end; // if
 end; // Paint
 
 end. // Pdf.Markup.Overlay

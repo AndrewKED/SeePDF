@@ -119,7 +119,7 @@ object fMain: TfMain
       Margins.Top = 3.000000000000000000
       Margins.Right = 20.000000000000000000
       Margins.Bottom = 3.000000000000000000
-      Position.X = 601.000000000000000000
+      Position.X = 495.000000000000000000
       Position.Y = 3.000000000000000000
       Size.Width = 30.000000000000000000
       Size.Height = 30.000000000000000000
@@ -155,7 +155,7 @@ object fMain: TfMain
       Margins.Top = 3.000000000000000000
       Margins.Right = 20.000000000000000000
       Margins.Bottom = 3.000000000000000000
-      Position.X = 548.000000000000000000
+      Position.X = 442.000000000000000000
       Position.Y = 3.000000000000000000
       Size.Width = 30.000000000000000000
       Size.Height = 30.000000000000000000
@@ -176,7 +176,7 @@ object fMain: TfMain
       Margins.Top = 3.000000000000000000
       Margins.Right = 20.000000000000000000
       Margins.Bottom = 3.000000000000000000
-      Position.X = 442.000000000000000000
+      Position.X = 336.000000000000000000
       Position.Y = 3.000000000000000000
       Size.Width = 30.000000000000000000
       Size.Height = 30.000000000000000000
@@ -197,7 +197,7 @@ object fMain: TfMain
       Margins.Top = 3.000000000000000000
       Margins.Right = 20.000000000000000000
       Margins.Bottom = 3.000000000000000000
-      Position.X = 495.000000000000000000
+      Position.X = 389.000000000000000000
       Position.Y = 3.000000000000000000
       Size.Width = 30.000000000000000000
       Size.Height = 30.000000000000000000
@@ -209,6 +209,42 @@ object fMain: TfMain
       ParentShowHint = False
       ShowHint = True
       OnClick = bRedoClick
+    end
+    object sbText: TSpeedButton
+      StaysPressed = True
+      Align = Right
+      StyledSettings = [Style, FontColor]
+      Margins.Left = 3.000000000000000000
+      Margins.Top = 3.000000000000000000
+      Margins.Right = 20.000000000000000000
+      Margins.Bottom = 3.000000000000000000
+      Position.X = 548.000000000000000000
+      Position.Y = 3.000000000000000000
+      Size.Width = 30.000000000000000000
+      Size.Height = 30.000000000000000000
+      Size.PlatformDefault = False
+      Text = #63635
+      TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+      TextSettings.Trimming = None
+      OnClick = sbTextClick
+    end
+    object sbMove: TSpeedButton
+      StaysPressed = True
+      Align = Right
+      StyledSettings = [Style, FontColor]
+      Margins.Left = 3.000000000000000000
+      Margins.Top = 3.000000000000000000
+      Margins.Right = 20.000000000000000000
+      Margins.Bottom = 3.000000000000000000
+      Position.X = 601.000000000000000000
+      Position.Y = 3.000000000000000000
+      Size.Width = 30.000000000000000000
+      Size.Height = 30.000000000000000000
+      Size.PlatformDefault = False
+      Text = #61511
+      TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+      TextSettings.Trimming = None
+      OnClick = sbMoveClick
     end
   end
   object bAnnotate: TButton

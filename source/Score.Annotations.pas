@@ -31,19 +31,107 @@ type
     constructor Create;
     destructor Destroy; override;
     procedure AddPoint(const AX, AY: Single);
+    function Clone: TAnnotationStroke;
+    function Bounds: TRectF;
+    procedure OffsetBy(const ADX, ADY: Single);
     property Id: string read FId write FId;
     property Color: TAlphaColor read FColor write FColor;
     property Width: Single read FWidth write FWidth;
     property Points: TList<TAnnotationPoint> read FPoints;
   end;
 
+  TAnnotationText = class
+  private
+    FId: string;
+    FText: string;
+    FColor: TAlphaColor;
+    FSize: Single;
+    FBold: Boolean;
+    FItalic: Boolean;
+    FUnderline: Boolean;
+    FStrikeout: Boolean;
+    FX: Single;
+    FY: Single;
+  public
+    constructor Create;
+    function Clone: TAnnotationText;
+    function Bounds: TRectF;
+    procedure OffsetBy(const ADX, ADY: Single);
+    property Id: string read FId write FId;
+    property Text: string read FText write FText;
+    property Color: TAlphaColor read FColor write FColor;
+    property Size: Single read FSize write FSize;
+    property Bold: Boolean read FBold write FBold;
+    property Italic: Boolean read FItalic write FItalic;
+    property Underline: Boolean read FUnderline write FUnderline;
+    property Strikeout: Boolean read FStrikeout write FStrikeout;
+    property X: Single read FX write FX;
+    property Y: Single read FY write FY;
+  end;
+
   TAnnotationPage = class
   private
     FStrokes: TObjectList<TAnnotationStroke>;
+    FTexts: TObjectList<TAnnotationText>;
   public
     constructor Create;
     destructor Destroy; override;
     property Strokes: TObjectList<TAnnotationStroke> read FStrokes;
+    property Texts: TObjectList<TAnnotationText> read FTexts;
+  end;
+
+  TAnnotationEditKind = (aekAddStroke, aekDeleteStroke, aekAddText,
+    aekDeleteText, aekClearPage, aekMoveStroke, aekMoveText);
+
+  TAnnotationEdit = class
+  private
+    FKind: TAnnotationEditKind;
+    FPageIndex: Integer;
+    FStroke: TAnnotationStroke;
+    FStrokes: TObjectList<TAnnotationStroke>;
+    FText: TAnnotationText;
+    FTexts: TObjectList<TAnnotationText>;
+    FDX: Single;
+    FDY: Single;
+  public
+    constructor CreateAdd(APageIndex: Integer; AStroke: TAnnotationStroke);
+    constructor CreateDelete(APageIndex: Integer; AStroke: TAnnotationStroke);
+    constructor CreateAddText(APageIndex: Integer; AText: TAnnotationText);
+    constructor CreateDeleteText(APageIndex: Integer; AText: TAnnotationText);
+    constructor CreateClear(APageIndex: Integer;
+      AStrokes: TObjectList<TAnnotationStroke>;
+      ATexts: TObjectList<TAnnotationText>);
+    constructor CreateMoveStroke(APageIndex: Integer; AStroke: TAnnotationStroke;
+      ADX, ADY: Single);
+    constructor CreateMoveText(APageIndex: Integer; AText: TAnnotationText;
+      ADX, ADY: Single);
+    destructor Destroy; override;
+    property Kind: TAnnotationEditKind read FKind;
+    property PageIndex: Integer read FPageIndex;
+    property Stroke: TAnnotationStroke read FStroke;
+    property Strokes: TObjectList<TAnnotationStroke> read FStrokes;
+    property TextItem: TAnnotationText read FText;
+    property Texts: TObjectList<TAnnotationText> read FTexts;
+    property DX: Single read FDX;
+    property DY: Single read FDY;
+  end;
+
+  TAnnotationHistory = class
+  private
+    FUndo: TObjectList<TAnnotationEdit>;
+    FRedo: TObjectList<TAnnotationEdit>;
+    FMaxDepth: Integer;
+    procedure PushUndo(AEdit: TAnnotationEdit);
+  public
+    constructor Create(AMaxDepth: Integer = 100);
+    destructor Destroy; override;
+    procedure Clear;
+    function CanUndo: Boolean;
+    function CanRedo: Boolean;
+    function PopUndo: TAnnotationEdit;
+    function PopRedo: TAnnotationEdit;
+    procedure PushRedo(AEdit: TAnnotationEdit);
+    procedure AddEdit(AEdit: TAnnotationEdit);
   end;
 
   TScoreAnnotations = class
@@ -51,6 +139,13 @@ type
     FVersion: Integer;
     FPages: TObjectDictionary<Integer, TAnnotationPage>;
     FDirty: Boolean;
+    FHistory: TAnnotationHistory;
+    FSuspendHistory: Boolean;
+    FOnChanged: TNotifyEvent;
+    procedure DoChanged;
+    procedure RecordEdit(AEdit: TAnnotationEdit);
+    procedure AddStrokeCopy(APageIndex: Integer; AStroke: TAnnotationStroke);
+    procedure RemoveStrokeById(APageIndex: Integer; const AStrokeId: string);
     function GetPage(APageIndex: Integer; ACreate: Boolean): TAnnotationPage;
   public
     constructor Create;
@@ -60,10 +155,32 @@ type
     function SaveToJson: string;
     function PageStrokeCount(APageIndex: Integer): Integer;
     function EnsurePage(APageIndex: Integer): TAnnotationPage;
+    function FindStrokeById(APageIndex: Integer;
+      const AStrokeId: string): TAnnotationStroke;
     function FindStrokeNear(APageIndex: Integer; const AX, AY,
       AHitRadius: Single): TAnnotationStroke;
     procedure DeleteStroke(APageIndex: Integer; AStroke: TAnnotationStroke);
     procedure ClearPage(APageIndex: Integer);
+    procedure RecordStrokeAdded(APageIndex: Integer; AStroke: TAnnotationStroke);
+    procedure RecordTextAdded(APageIndex: Integer; AText: TAnnotationText);
+    function AddText(APageIndex: Integer; AText: TAnnotationText): TAnnotationText;
+    procedure DeleteText(APageIndex: Integer; AText: TAnnotationText);
+    function FindTextNear(APageIndex: Integer; const AX, AY,
+      AHitRadius: Single): TAnnotationText;
+    function FindTextById(APageIndex: Integer;
+      const ATextId: string): TAnnotationText;
+    procedure AddTextCopy(APageIndex: Integer; AText: TAnnotationText);
+    procedure RemoveTextById(APageIndex: Integer; const ATextId: string);
+    procedure MoveStroke(APageIndex: Integer; AStroke: TAnnotationStroke;
+      ADX, ADY: Single);
+    procedure MoveText(APageIndex: Integer; AText: TAnnotationText;
+      ADX, ADY: Single);
+    function CanUndo: Boolean;
+    function CanRedo: Boolean;
+    procedure Undo;
+    procedure Redo;
+    procedure ClearHistory;
+    property OnChanged: TNotifyEvent read FOnChanged write FOnChanged;
     property Version: Integer read FVersion write FVersion;
     property Dirty: Boolean read FDirty write FDirty;
     property Pages: TObjectDictionary<Integer, TAnnotationPage> read FPages;
@@ -204,15 +321,217 @@ begin
   FPoints.Add(pt);
 end; // AddPoint
 
+//***************************************************************************
+//
+// OPERATION : Deep-copy this stroke (id, style, and points).
+//
+// I/P       : None
+//
+// O/P       : TAnnotationStroke - New stroke owned by the caller.
+//
+//***************************************************************************
+function TAnnotationStroke.Clone: TAnnotationStroke;
+var
+  i: Integer;
+  pt: TAnnotationPoint;
+
+begin
+  Result := TAnnotationStroke.Create;
+  Result.Id := FId;
+  Result.Color := FColor;
+  Result.Width := FWidth;
+  for i := 0 to FPoints.Count - 1 do
+  begin
+    pt := FPoints[i];
+    Result.AddPoint(pt.X, pt.Y);
+  end; // for
+end; // Clone
+
+//***************************************************************************
+//
+// OPERATION : Return the axis-aligned bounds of the stroke in page space.
+//
+// I/P       : None
+//
+// O/P       : TRectF - Bounding rectangle in normalised page coordinates.
+//
+//***************************************************************************
+function TAnnotationStroke.Bounds: TRectF;
+var
+  pt: TAnnotationPoint;
+  i: Integer;
+  pad: Single;
+
+begin
+  if FPoints.Count = 0 then
+  begin
+    Result := TRectF.Empty;
+    Exit;
+  end; // if
+
+  pt := FPoints[0];
+  Result := RectF(pt.X, pt.Y, pt.X, pt.Y);
+  for i := 1 to FPoints.Count - 1 do
+  begin
+    pt := FPoints[i];
+    if pt.X < Result.Left then
+    begin
+      Result.Left := pt.X;
+    end; // if
+    if pt.Y < Result.Top then
+    begin
+      Result.Top := pt.Y;
+    end; // if
+    if pt.X > Result.Right then
+    begin
+      Result.Right := pt.X;
+    end; // if
+    if pt.Y > Result.Bottom then
+    begin
+      Result.Bottom := pt.Y;
+    end; // if
+  end; // for
+
+  pad := FWidth * 0.5;
+  if pad < 0.002 then
+  begin
+    pad := 0.002;
+  end; // if
+  Result.Inflate(pad, pad);
+end; // Bounds
+
+//***************************************************************************
+//
+// OPERATION : Translate every stroke point by a page-space delta.
+//
+// I/P       : ADX, ADY : Single - Normalised page offsets.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TAnnotationStroke.OffsetBy(const ADX, ADY: Single);
+var
+  i: Integer;
+  pt: TAnnotationPoint;
+
+begin
+  if (ADX = 0) and (ADY = 0) then
+  begin
+    Exit;
+  end; // if
+
+  for i := 0 to FPoints.Count - 1 do
+  begin
+    pt := FPoints[i];
+    pt.X := pt.X + ADX;
+    pt.Y := pt.Y + ADY;
+    FPoints[i] := pt;
+  end; // for
+end; // OffsetBy
+
+constructor TAnnotationText.Create;
+begin
+  inherited Create;
+  FId := NewStrokeId;
+  FText := '';
+  FColor := TAlphaColors.Red;
+  FSize := 0.03;
+  FBold := False;
+  FItalic := False;
+  FUnderline := False;
+  FStrikeout := False;
+  FX := 0;
+  FY := 0;
+end; // Create
+
+function TAnnotationText.Clone: TAnnotationText;
+begin
+  Result := TAnnotationText.Create;
+  Result.Id := FId;
+  Result.Text := FText;
+  Result.Color := FColor;
+  Result.Size := FSize;
+  Result.Bold := FBold;
+  Result.Italic := FItalic;
+  Result.Underline := FUnderline;
+  Result.Strikeout := FStrikeout;
+  Result.X := FX;
+  Result.Y := FY;
+end; // Clone
+
+//***************************************************************************
+//
+// OPERATION : Approximate the text block bounds in normalised page space.
+//
+// I/P       : None
+//
+// O/P       : TRectF - Bounding rectangle used for selection and clamping.
+//
+//***************************************************************************
+function TAnnotationText.Bounds: TRectF;
+var
+  linesArr: TArray<string>;
+  i: Integer;
+  maxLen: Integer;
+  lineCount: Integer;
+  w: Single;
+  h: Single;
+
+begin
+  linesArr := FText.Replace(#13#10, #10).Replace(#13, #10).Split([#10]);
+  maxLen := 1;
+  lineCount := Length(linesArr);
+  if lineCount < 1 then
+  begin
+    lineCount := 1;
+  end; // if
+  for i := 0 to High(linesArr) do
+  begin
+    if Length(linesArr[i]) > maxLen then
+    begin
+      maxLen := Length(linesArr[i]);
+    end; // if
+  end; // for
+
+  w := FSize * 0.55 * maxLen;
+  if w < FSize then
+  begin
+    w := FSize;
+  end; // if
+  h := FSize * 1.25 * lineCount;
+  if h < FSize then
+  begin
+    h := FSize;
+  end; // if
+  Result := RectF(FX, FY, FX + w, FY + h);
+end; // Bounds
+
+//***************************************************************************
+//
+// OPERATION : Translate the text origin by a page-space delta.
+//
+// I/P       : ADX, ADY : Single - Normalised page offsets.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TAnnotationText.OffsetBy(const ADX, ADY: Single);
+begin
+  FX := FX + ADX;
+  FY := FY + ADY;
+end; // OffsetBy
+
 constructor TAnnotationPage.Create;
 begin
   inherited Create;
   FStrokes := TObjectList<TAnnotationStroke>.Create(True);
+  FTexts := TObjectList<TAnnotationText>.Create(True);
 end; // Create
 
 destructor TAnnotationPage.Destroy;
 begin
   FreeAndNil(FStrokes);
+  FreeAndNil(FTexts);
   inherited;
 end; // Destroy
 
@@ -222,10 +541,14 @@ begin
   FVersion := CAnnotationsVersion;
   FPages := TObjectDictionary<Integer, TAnnotationPage>.Create([doOwnsValues]);
   FDirty := False;
+  FHistory := TAnnotationHistory.Create;
+  FSuspendHistory := False;
+  FOnChanged := nil;
 end; // Create
 
 destructor TScoreAnnotations.Destroy;
 begin
+  FreeAndNil(FHistory);
   FreeAndNil(FPages);
   inherited;
 end; // Destroy
@@ -234,6 +557,7 @@ procedure TScoreAnnotations.Clear;
 begin
   FPages.Clear;
   FVersion := CAnnotationsVersion;
+  ClearHistory;
   FDirty := False;
 end; // Clear
 
@@ -314,6 +638,7 @@ procedure TScoreAnnotations.DeleteStroke(APageIndex: Integer;
   AStroke: TAnnotationStroke);
 var
   page: TAnnotationPage;
+  edit: TAnnotationEdit;
 
 begin
   page := GetPage(APageIndex, False);
@@ -322,13 +647,25 @@ begin
     Exit;
   end; // if
 
+  if not FSuspendHistory then
+  begin
+    edit := TAnnotationEdit.CreateDelete(APageIndex, AStroke);
+    RecordEdit(edit);
+  end; // if
+
   page.Strokes.Remove(AStroke);
   FDirty := True;
+  DoChanged;
 end; // DeleteStroke
 
 procedure TScoreAnnotations.ClearPage(APageIndex: Integer);
 var
   page: TAnnotationPage;
+  copies: TObjectList<TAnnotationStroke>;
+  textCopies: TObjectList<TAnnotationText>;
+  stroke: TAnnotationStroke;
+  textItem: TAnnotationText;
+  edit: TAnnotationEdit;
 
 begin
   page := GetPage(APageIndex, False);
@@ -337,9 +674,783 @@ begin
     Exit;
   end; // if
 
+  if (page.Strokes.Count = 0) and (page.Texts.Count = 0) then
+  begin
+    Exit;
+  end; // if
+
+  if not FSuspendHistory then
+  begin
+    copies := TObjectList<TAnnotationStroke>.Create(True);
+    for stroke in page.Strokes do
+    begin
+      copies.Add(stroke.Clone);
+    end; // for
+    textCopies := TObjectList<TAnnotationText>.Create(True);
+    for textItem in page.Texts do
+    begin
+      textCopies.Add(textItem.Clone);
+    end; // for
+    edit := TAnnotationEdit.CreateClear(APageIndex, copies, textCopies);
+    RecordEdit(edit);
+  end; // if
+
   page.Strokes.Clear;
+  page.Texts.Clear;
   FDirty := True;
+  DoChanged;
 end; // ClearPage
+
+//***************************************************************************
+//
+// OPERATION : Notify listeners that the annotation model changed.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TScoreAnnotations.DoChanged;
+begin
+  if Assigned(FOnChanged) then
+  begin
+    FOnChanged(Self);
+  end; // if
+end; // DoChanged
+
+//***************************************************************************
+//
+// OPERATION : Clear the undo and redo stacks.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TScoreAnnotations.ClearHistory;
+begin
+  if FHistory <> nil then
+  begin
+    FHistory.Clear;
+  end; // if
+  DoChanged;
+end; // ClearHistory
+
+function TScoreAnnotations.CanUndo: Boolean;
+begin
+  Result := (FHistory <> nil) and FHistory.CanUndo;
+end; // CanUndo
+
+function TScoreAnnotations.CanRedo: Boolean;
+begin
+  Result := (FHistory <> nil) and FHistory.CanRedo;
+end; // CanRedo
+
+//***************************************************************************
+//
+// OPERATION : Push an edit onto the undo stack and discard redo history.
+//
+// I/P       : AEdit : TAnnotationEdit - Edit to own (history takes ownership).
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TScoreAnnotations.RecordEdit(AEdit: TAnnotationEdit);
+begin
+  if (AEdit = nil) then
+  begin
+    Exit;
+  end; // if
+
+  if (FHistory = nil) or FSuspendHistory then
+  begin
+    AEdit.Free;
+    Exit;
+  end; // if
+
+  FHistory.AddEdit(AEdit);
+end; // RecordEdit
+
+//***************************************************************************
+//
+// OPERATION : Record a completed freehand stroke for undo.
+//
+// I/P       : APageIndex : Integer - Page containing the stroke.
+//
+//             AStroke : TAnnotationStroke - Live stroke (cloned for history).
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TScoreAnnotations.RecordStrokeAdded(APageIndex: Integer;
+  AStroke: TAnnotationStroke);
+begin
+  if (AStroke = nil) or FSuspendHistory then
+  begin
+    Exit;
+  end; // if
+
+  RecordEdit(TAnnotationEdit.CreateAdd(APageIndex, AStroke));
+  DoChanged;
+end; // RecordStrokeAdded
+
+function TScoreAnnotations.FindStrokeById(APageIndex: Integer;
+  const AStrokeId: string): TAnnotationStroke;
+var
+  page: TAnnotationPage;
+  stroke: TAnnotationStroke;
+
+begin
+  Result := nil;
+  page := GetPage(APageIndex, False);
+  if page = nil then
+  begin
+    Exit;
+  end; // if
+
+  for stroke in page.Strokes do
+  begin
+    if stroke.Id = AStrokeId then
+    begin
+      Result := stroke;
+      Exit;
+    end; // if
+  end; // for
+end; // FindStrokeById
+
+procedure TScoreAnnotations.AddStrokeCopy(APageIndex: Integer;
+  AStroke: TAnnotationStroke);
+var
+  page: TAnnotationPage;
+
+begin
+  if AStroke = nil then
+  begin
+    Exit;
+  end; // if
+
+  page := EnsurePage(APageIndex);
+  page.Strokes.Add(AStroke.Clone);
+end; // AddStrokeCopy
+
+procedure TScoreAnnotations.RemoveStrokeById(APageIndex: Integer;
+  const AStrokeId: string);
+var
+  stroke: TAnnotationStroke;
+
+begin
+  stroke := FindStrokeById(APageIndex, AStrokeId);
+  if stroke <> nil then
+  begin
+    GetPage(APageIndex, False).Strokes.Remove(stroke);
+  end; // if
+end; // RemoveStrokeById
+
+function TScoreAnnotations.FindTextById(APageIndex: Integer;
+  const ATextId: string): TAnnotationText;
+var
+  page: TAnnotationPage;
+  textItem: TAnnotationText;
+
+begin
+  Result := nil;
+  page := GetPage(APageIndex, False);
+  if page = nil then
+  begin
+    Exit;
+  end; // if
+
+  for textItem in page.Texts do
+  begin
+    if textItem.Id = ATextId then
+    begin
+      Result := textItem;
+      Exit;
+    end; // if
+  end; // for
+end; // FindTextById
+
+procedure TScoreAnnotations.AddTextCopy(APageIndex: Integer;
+  AText: TAnnotationText);
+begin
+  if AText = nil then
+  begin
+    Exit;
+  end; // if
+
+  EnsurePage(APageIndex).Texts.Add(AText.Clone);
+end; // AddTextCopy
+
+procedure TScoreAnnotations.RemoveTextById(APageIndex: Integer;
+  const ATextId: string);
+var
+  textItem: TAnnotationText;
+  page: TAnnotationPage;
+
+begin
+  page := GetPage(APageIndex, False);
+  textItem := FindTextById(APageIndex, ATextId);
+  if (page <> nil) and (textItem <> nil) then
+  begin
+    page.Texts.Remove(textItem);
+  end; // if
+end; // RemoveTextById
+
+//***************************************************************************
+//
+// OPERATION : Move a stroke by a page-space delta and record undo history.
+//
+// I/P       : APageIndex : Integer - Page containing the stroke.
+//
+//             AStroke : TAnnotationStroke - Stroke to move.
+//
+//             ADX, ADY : Single - Normalised page offsets (clamped to page).
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TScoreAnnotations.MoveStroke(APageIndex: Integer;
+  AStroke: TAnnotationStroke; ADX, ADY: Single);
+var
+  bounds: TRectF;
+  dx: Single;
+  dy: Single;
+
+begin
+  if (AStroke = nil) or ((ADX = 0) and (ADY = 0)) then
+  begin
+    Exit;
+  end; // if
+
+  dx := ADX;
+  dy := ADY;
+  bounds := AStroke.Bounds;
+  if bounds.Left + dx < 0 then
+  begin
+    dx := -bounds.Left;
+  end; // if
+  if bounds.Right + dx > 1 then
+  begin
+    dx := 1 - bounds.Right;
+  end; // if
+  if bounds.Top + dy < 0 then
+  begin
+    dy := -bounds.Top;
+  end; // if
+  if bounds.Bottom + dy > 1 then
+  begin
+    dy := 1 - bounds.Bottom;
+  end; // if
+
+  if (dx = 0) and (dy = 0) then
+  begin
+    Exit;
+  end; // if
+
+  AStroke.OffsetBy(dx, dy);
+  FDirty := True;
+  if not FSuspendHistory then
+  begin
+    RecordEdit(TAnnotationEdit.CreateMoveStroke(APageIndex, AStroke, dx, dy));
+  end; // if
+  DoChanged;
+end; // MoveStroke
+
+//***************************************************************************
+//
+// OPERATION : Move a text annotation by a page-space delta and record undo.
+//
+// I/P       : APageIndex : Integer - Page containing the text.
+//
+//             AText : TAnnotationText - Text item to move.
+//
+//             ADX, ADY : Single - Normalised page offsets (clamped to page).
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TScoreAnnotations.MoveText(APageIndex: Integer;
+  AText: TAnnotationText; ADX, ADY: Single);
+var
+  bounds: TRectF;
+  dx: Single;
+  dy: Single;
+
+begin
+  if (AText = nil) or ((ADX = 0) and (ADY = 0)) then
+  begin
+    Exit;
+  end; // if
+
+  dx := ADX;
+  dy := ADY;
+  bounds := AText.Bounds;
+  if bounds.Left + dx < 0 then
+  begin
+    dx := -bounds.Left;
+  end; // if
+  if bounds.Right + dx > 1 then
+  begin
+    dx := 1 - bounds.Right;
+  end; // if
+  if bounds.Top + dy < 0 then
+  begin
+    dy := -bounds.Top;
+  end; // if
+  if bounds.Bottom + dy > 1 then
+  begin
+    dy := 1 - bounds.Bottom;
+  end; // if
+
+  if (dx = 0) and (dy = 0) then
+  begin
+    Exit;
+  end; // if
+
+  AText.OffsetBy(dx, dy);
+  FDirty := True;
+  if not FSuspendHistory then
+  begin
+    RecordEdit(TAnnotationEdit.CreateMoveText(APageIndex, AText, dx, dy));
+  end; // if
+  DoChanged;
+end; // MoveText
+
+function TScoreAnnotations.FindTextNear(APageIndex: Integer; const AX, AY,
+  AHitRadius: Single): TAnnotationText;
+var
+  page: TAnnotationPage;
+  textItem: TAnnotationText;
+  bestDist: Single;
+  dist: Single;
+
+begin
+  Result := nil;
+  page := GetPage(APageIndex, False);
+  if page = nil then
+  begin
+    Exit;
+  end; // if
+
+  bestDist := AHitRadius;
+  for textItem in page.Texts do
+  begin
+    dist := Hypot(textItem.X - AX, textItem.Y - AY);
+    if dist <= bestDist then
+    begin
+      bestDist := dist;
+      Result := textItem;
+    end; // if
+  end; // for
+end; // FindTextNear
+
+function TScoreAnnotations.AddText(APageIndex: Integer;
+  AText: TAnnotationText): TAnnotationText;
+begin
+  Result := nil;
+  if AText = nil then
+  begin
+    Exit;
+  end; // if
+
+  EnsurePage(APageIndex).Texts.Add(AText);
+  Result := AText;
+  FDirty := True;
+  if not FSuspendHistory then
+  begin
+    RecordEdit(TAnnotationEdit.CreateAddText(APageIndex, AText));
+  end; // if
+  DoChanged;
+end; // AddText
+
+procedure TScoreAnnotations.DeleteText(APageIndex: Integer;
+  AText: TAnnotationText);
+var
+  page: TAnnotationPage;
+
+begin
+  page := GetPage(APageIndex, False);
+  if (page = nil) or (AText = nil) then
+  begin
+    Exit;
+  end; // if
+
+  if not FSuspendHistory then
+  begin
+    RecordEdit(TAnnotationEdit.CreateDeleteText(APageIndex, AText));
+  end; // if
+
+  page.Texts.Remove(AText);
+  FDirty := True;
+  DoChanged;
+end; // DeleteText
+
+procedure TScoreAnnotations.RecordTextAdded(APageIndex: Integer;
+  AText: TAnnotationText);
+begin
+  if (AText = nil) or FSuspendHistory then
+  begin
+    Exit;
+  end; // if
+
+  RecordEdit(TAnnotationEdit.CreateAddText(APageIndex, AText));
+  DoChanged;
+end; // RecordTextAdded
+
+//***************************************************************************
+//
+// OPERATION : Undo the most recent annotation edit.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TScoreAnnotations.Undo;
+var
+  edit: TAnnotationEdit;
+  stroke: TAnnotationStroke;
+  textItem: TAnnotationText;
+
+begin
+  if not CanUndo then
+  begin
+    Exit;
+  end; // if
+
+  edit := FHistory.PopUndo;
+  FSuspendHistory := True;
+  try
+    case edit.Kind of
+      aekAddStroke:
+        begin
+          RemoveStrokeById(edit.PageIndex, edit.Stroke.Id);
+        end; // aekAddStroke
+      aekDeleteStroke:
+        begin
+          AddStrokeCopy(edit.PageIndex, edit.Stroke);
+        end; // aekDeleteStroke
+      aekAddText:
+        begin
+          RemoveTextById(edit.PageIndex, edit.TextItem.Id);
+        end; // aekAddText
+      aekDeleteText:
+        begin
+          AddTextCopy(edit.PageIndex, edit.TextItem);
+        end; // aekDeleteText
+      aekClearPage:
+        begin
+          if edit.Strokes <> nil then
+          begin
+            for stroke in edit.Strokes do
+            begin
+              AddStrokeCopy(edit.PageIndex, stroke);
+            end; // for
+          end; // if
+          if edit.Texts <> nil then
+          begin
+            for textItem in edit.Texts do
+            begin
+              AddTextCopy(edit.PageIndex, textItem);
+            end; // for
+          end; // if
+        end; // aekClearPage
+      aekMoveStroke:
+        begin
+          stroke := FindStrokeById(edit.PageIndex, edit.Stroke.Id);
+          if stroke <> nil then
+          begin
+            stroke.OffsetBy(-edit.DX, -edit.DY);
+          end; // if
+        end; // aekMoveStroke
+      aekMoveText:
+        begin
+          textItem := FindTextById(edit.PageIndex, edit.TextItem.Id);
+          if textItem <> nil then
+          begin
+            textItem.OffsetBy(-edit.DX, -edit.DY);
+          end; // if
+        end; // aekMoveText
+    end; // case
+    FHistory.PushRedo(edit);
+    FDirty := True;
+  finally
+    FSuspendHistory := False;
+  end; // try
+  DoChanged;
+end; // Undo
+
+//***************************************************************************
+//
+// OPERATION : Redo the most recently undone annotation edit.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TScoreAnnotations.Redo;
+var
+  edit: TAnnotationEdit;
+
+  stroke: TAnnotationStroke;
+  textItem: TAnnotationText;
+
+begin
+  if not CanRedo then
+  begin
+    Exit;
+  end; // if
+
+  edit := FHistory.PopRedo;
+  FSuspendHistory := True;
+  try
+    case edit.Kind of
+      aekAddStroke:
+        begin
+          AddStrokeCopy(edit.PageIndex, edit.Stroke);
+        end; // aekAddStroke
+      aekDeleteStroke:
+        begin
+          RemoveStrokeById(edit.PageIndex, edit.Stroke.Id);
+        end; // aekDeleteStroke
+      aekAddText:
+        begin
+          AddTextCopy(edit.PageIndex, edit.TextItem);
+        end; // aekAddText
+      aekDeleteText:
+        begin
+          RemoveTextById(edit.PageIndex, edit.TextItem.Id);
+        end; // aekDeleteText
+      aekClearPage:
+        begin
+          ClearPage(edit.PageIndex);
+        end; // aekClearPage
+      aekMoveStroke:
+        begin
+          stroke := FindStrokeById(edit.PageIndex, edit.Stroke.Id);
+          if stroke <> nil then
+          begin
+            stroke.OffsetBy(edit.DX, edit.DY);
+          end; // if
+        end; // aekMoveStroke
+      aekMoveText:
+        begin
+          textItem := FindTextById(edit.PageIndex, edit.TextItem.Id);
+          if textItem <> nil then
+          begin
+            textItem.OffsetBy(edit.DX, edit.DY);
+          end; // if
+        end; // aekMoveText
+    end; // case
+    FHistory.PushUndo(edit);
+    FDirty := True;
+  finally
+    FSuspendHistory := False;
+  end; // try
+  DoChanged;
+end; // Redo
+
+{ TAnnotationEdit }
+
+constructor TAnnotationEdit.CreateAdd(APageIndex: Integer;
+  AStroke: TAnnotationStroke);
+begin
+  inherited Create;
+  FKind := aekAddStroke;
+  FPageIndex := APageIndex;
+  FStroke := AStroke.Clone;
+  FStrokes := nil;
+  FText := nil;
+  FTexts := nil;
+  FDX := 0;
+  FDY := 0;
+end; // CreateAdd
+
+constructor TAnnotationEdit.CreateDelete(APageIndex: Integer;
+  AStroke: TAnnotationStroke);
+begin
+  inherited Create;
+  FKind := aekDeleteStroke;
+  FPageIndex := APageIndex;
+  FStroke := AStroke.Clone;
+  FStrokes := nil;
+  FText := nil;
+  FTexts := nil;
+  FDX := 0;
+  FDY := 0;
+end; // CreateDelete
+
+constructor TAnnotationEdit.CreateAddText(APageIndex: Integer;
+  AText: TAnnotationText);
+begin
+  inherited Create;
+  FKind := aekAddText;
+  FPageIndex := APageIndex;
+  FStroke := nil;
+  FStrokes := nil;
+  FText := AText.Clone;
+  FTexts := nil;
+  FDX := 0;
+  FDY := 0;
+end; // CreateAddText
+
+constructor TAnnotationEdit.CreateDeleteText(APageIndex: Integer;
+  AText: TAnnotationText);
+begin
+  inherited Create;
+  FKind := aekDeleteText;
+  FPageIndex := APageIndex;
+  FStroke := nil;
+  FStrokes := nil;
+  FText := AText.Clone;
+  FTexts := nil;
+  FDX := 0;
+  FDY := 0;
+end; // CreateDeleteText
+
+constructor TAnnotationEdit.CreateClear(APageIndex: Integer;
+  AStrokes: TObjectList<TAnnotationStroke>;
+  ATexts: TObjectList<TAnnotationText>);
+begin
+  inherited Create;
+  FKind := aekClearPage;
+  FPageIndex := APageIndex;
+  FStroke := nil;
+  FStrokes := AStrokes;
+  FText := nil;
+  FTexts := ATexts;
+  FDX := 0;
+  FDY := 0;
+end; // CreateClear
+
+constructor TAnnotationEdit.CreateMoveStroke(APageIndex: Integer;
+  AStroke: TAnnotationStroke; ADX, ADY: Single);
+begin
+  inherited Create;
+  FKind := aekMoveStroke;
+  FPageIndex := APageIndex;
+  FStroke := AStroke.Clone;
+  FStrokes := nil;
+  FText := nil;
+  FTexts := nil;
+  FDX := ADX;
+  FDY := ADY;
+end; // CreateMoveStroke
+
+constructor TAnnotationEdit.CreateMoveText(APageIndex: Integer;
+  AText: TAnnotationText; ADX, ADY: Single);
+begin
+  inherited Create;
+  FKind := aekMoveText;
+  FPageIndex := APageIndex;
+  FStroke := nil;
+  FStrokes := nil;
+  FText := AText.Clone;
+  FTexts := nil;
+  FDX := ADX;
+  FDY := ADY;
+end; // CreateMoveText
+
+destructor TAnnotationEdit.Destroy;
+begin
+  FreeAndNil(FStroke);
+  FreeAndNil(FStrokes);
+  FreeAndNil(FText);
+  FreeAndNil(FTexts);
+  inherited;
+end; // Destroy
+
+{ TAnnotationHistory }
+
+constructor TAnnotationHistory.Create(AMaxDepth: Integer);
+begin
+  inherited Create;
+  FMaxDepth := AMaxDepth;
+  if FMaxDepth < 1 then
+  begin
+    FMaxDepth := 1;
+  end; // if
+  FUndo := TObjectList<TAnnotationEdit>.Create(True);
+  FRedo := TObjectList<TAnnotationEdit>.Create(True);
+end; // Create
+
+destructor TAnnotationHistory.Destroy;
+begin
+  FreeAndNil(FUndo);
+  FreeAndNil(FRedo);
+  inherited;
+end; // Destroy
+
+procedure TAnnotationHistory.Clear;
+begin
+  FUndo.Clear;
+  FRedo.Clear;
+end; // Clear
+
+function TAnnotationHistory.CanUndo: Boolean;
+begin
+  Result := FUndo.Count > 0;
+end; // CanUndo
+
+function TAnnotationHistory.CanRedo: Boolean;
+begin
+  Result := FRedo.Count > 0;
+end; // CanRedo
+
+procedure TAnnotationHistory.PushUndo(AEdit: TAnnotationEdit);
+begin
+  if AEdit = nil then
+  begin
+    Exit;
+  end; // if
+
+  FUndo.Add(AEdit);
+  while FUndo.Count > FMaxDepth do
+  begin
+    FUndo.Delete(0);
+  end; // while
+end; // PushUndo
+
+procedure TAnnotationHistory.PushRedo(AEdit: TAnnotationEdit);
+begin
+  if AEdit = nil then
+  begin
+    Exit;
+  end; // if
+
+  FRedo.Add(AEdit);
+end; // PushRedo
+
+function TAnnotationHistory.PopUndo: TAnnotationEdit;
+begin
+  Result := nil;
+  if FUndo.Count = 0 then
+  begin
+    Exit;
+  end; // if
+
+  Result := FUndo.Last;
+  FUndo.Extract(Result);
+end; // PopUndo
+
+function TAnnotationHistory.PopRedo: TAnnotationEdit;
+begin
+  Result := nil;
+  if FRedo.Count = 0 then
+  begin
+    Exit;
+  end; // if
+
+  Result := FRedo.Last;
+  FRedo.Extract(Result);
+end; // PopRedo
+
+procedure TAnnotationHistory.AddEdit(AEdit: TAnnotationEdit);
+begin
+  FRedo.Clear;
+  PushUndo(AEdit);
+end; // Record
 
 procedure TScoreAnnotations.LoadFromJson(const AJson: string);
 var
@@ -350,12 +1461,16 @@ var
   pageIndex: Integer;
   pageObj: TJSONObject;
   strokesArr: TJSONArray;
+  textsArr: TJSONArray;
   strokeVal: TJSONValue;
+  textVal: TJSONValue;
   strokeObj: TJSONObject;
+  textObj: TJSONObject;
   pointsArr: TJSONArray;
   pointVal: TJSONValue;
   pointArr: TJSONArray;
   stroke: TAnnotationStroke;
+  textItem: TAnnotationText;
   page: TAnnotationPage;
   i, j: Integer;
 
@@ -400,51 +1515,83 @@ begin
       pageObj := TJSONObject(pagePair.JsonValue);
       page := EnsurePage(pageIndex);
       strokesArr := pageObj.Values['strokes'] as TJSONArray;
-      if strokesArr = nil then
+      if strokesArr <> nil then
       begin
-        Continue;
+        for i := 0 to strokesArr.Count - 1 do
+        begin
+          strokeVal := strokesArr.Items[i];
+          if not (strokeVal is TJSONObject) then
+          begin
+            Continue;
+          end; // if
+
+          strokeObj := TJSONObject(strokeVal);
+          stroke := TAnnotationStroke.Create;
+          stroke.Id := strokeObj.GetValue<string>('id', NewStrokeId);
+          stroke.Color := HtmlToColor(strokeObj.GetValue<string>('color', '#C00000'));
+          stroke.Width := strokeObj.GetValue<Single>('width', CDefaultStrokeWidth);
+          pointsArr := strokeObj.Values['points'] as TJSONArray;
+          if pointsArr <> nil then
+          begin
+            for j := 0 to pointsArr.Count - 1 do
+            begin
+              pointVal := pointsArr.Items[j];
+              if pointVal is TJSONArray then
+              begin
+                pointArr := TJSONArray(pointVal);
+                if pointArr.Count >= 2 then
+                begin
+                  stroke.AddPoint(pointArr.Items[0].AsType<Single>,
+                    pointArr.Items[1].AsType<Single>);
+                end; // if
+              end; // if
+            end; // for
+          end; // if
+
+          if stroke.Points.Count > 0 then
+          begin
+            page.Strokes.Add(stroke)
+          end // if
+          else
+          begin
+            stroke.Free;
+          end; // else
+        end; // for
       end; // if
 
-      for i := 0 to strokesArr.Count - 1 do
+      textsArr := pageObj.Values['texts'] as TJSONArray;
+      if textsArr <> nil then
       begin
-        strokeVal := strokesArr.Items[i];
-        if not (strokeVal is TJSONObject) then
+        for i := 0 to textsArr.Count - 1 do
         begin
-          Continue;
-        end; // if
-
-        strokeObj := TJSONObject(strokeVal);
-        stroke := TAnnotationStroke.Create;
-        stroke.Id := strokeObj.GetValue<string>('id', NewStrokeId);
-        stroke.Color := HtmlToColor(strokeObj.GetValue<string>('color', '#C00000'));
-        stroke.Width := strokeObj.GetValue<Single>('width', CDefaultStrokeWidth);
-        pointsArr := strokeObj.Values['points'] as TJSONArray;
-        if pointsArr <> nil then
-        begin
-          for j := 0 to pointsArr.Count - 1 do
+          textVal := textsArr.Items[i];
+          if not (textVal is TJSONObject) then
           begin
-            pointVal := pointsArr.Items[j];
-            if pointVal is TJSONArray then
-            begin
-              pointArr := TJSONArray(pointVal);
-              if pointArr.Count >= 2 then
-              begin
-                stroke.AddPoint(pointArr.Items[0].AsType<Single>,
-                  pointArr.Items[1].AsType<Single>);
-              end; // if
-            end; // if
-          end; // for
-        end; // if
+            Continue;
+          end; // if
 
-        if stroke.Points.Count > 0 then
-        begin
-          page.Strokes.Add(stroke)
-        end // if
-        else
-        begin
-          stroke.Free;
-        end; // else
-      end; // for
+          textObj := TJSONObject(textVal);
+          textItem := TAnnotationText.Create;
+          textItem.Id := textObj.GetValue<string>('id', NewStrokeId);
+          textItem.Text := textObj.GetValue<string>('text', '');
+          textItem.Color := HtmlToColor(textObj.GetValue<string>('color', '#C00000'));
+          textItem.Size := textObj.GetValue<Single>('size', 0.03);
+          textItem.Bold := textObj.GetValue<Boolean>('bold', False);
+          textItem.Italic := textObj.GetValue<Boolean>('italic', False);
+          textItem.Underline := textObj.GetValue<Boolean>('underline', False);
+          textItem.Strikeout := textObj.GetValue<Boolean>('strikeout', False);
+          textItem.X := textObj.GetValue<Single>('x', 0);
+          textItem.Y := textObj.GetValue<Single>('y', 0);
+          if Trim(textItem.Text) <> '' then
+          begin
+            page.Texts.Add(textItem)
+          end // if
+          else
+          begin
+            textItem.Free;
+          end; // else
+        end; // for
+      end; // if
     end; // for
   finally
     root.Free;
@@ -459,12 +1606,15 @@ var
   pagesObj: TJSONObject;
   pageObj: TJSONObject;
   strokesArr: TJSONArray;
+  textsArr: TJSONArray;
   strokeObj: TJSONObject;
+  textObj: TJSONObject;
   pointsArr: TJSONArray;
   pointArr: TJSONArray;
   pageIndex: Integer;
   page: TAnnotationPage;
   stroke: TAnnotationStroke;
+  textItem: TAnnotationText;
   pt: TAnnotationPoint;
   i: Integer;
 
@@ -478,7 +1628,8 @@ begin
     for pageIndex in FPages.Keys do
     begin
       page := FPages[pageIndex];
-      if (page = nil) or (page.Strokes.Count = 0) then
+      if (page = nil) or
+         ((page.Strokes.Count = 0) and (page.Texts.Count = 0)) then
       begin
         Continue;
       end; // if
@@ -504,6 +1655,24 @@ begin
         end; // for
         strokeObj.AddPair('points', pointsArr);
         strokesArr.AddElement(strokeObj);
+      end; // for
+
+      textsArr := TJSONArray.Create;
+      pageObj.AddPair('texts', textsArr);
+      for textItem in page.Texts do
+      begin
+        textObj := TJSONObject.Create;
+        textObj.AddPair('id', textItem.Id);
+        textObj.AddPair('text', textItem.Text);
+        textObj.AddPair('color', ColorToHtml(textItem.Color));
+        textObj.AddPair('size', TJSONNumber.Create(textItem.Size));
+        textObj.AddPair('bold', TJSONBool.Create(textItem.Bold));
+        textObj.AddPair('italic', TJSONBool.Create(textItem.Italic));
+        textObj.AddPair('underline', TJSONBool.Create(textItem.Underline));
+        textObj.AddPair('strikeout', TJSONBool.Create(textItem.Strikeout));
+        textObj.AddPair('x', TJSONNumber.Create(textItem.X));
+        textObj.AddPair('y', TJSONNumber.Create(textItem.Y));
+        textsArr.AddElement(textObj);
       end; // for
 
       pagesObj.AddPair(IntToStr(pageIndex), pageObj);

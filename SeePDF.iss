@@ -1,5 +1,5 @@
 #define MyAppName "SeePDF"
-#define MyAppVersion "1.5.0"
+#define MyAppVersion "1.7.0"
 #define Year GetDateTimeString('yyyy', '', '');
 #define MyAppPublisher "KED Software"
 

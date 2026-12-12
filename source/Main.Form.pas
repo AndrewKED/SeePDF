@@ -48,6 +48,8 @@ type
     ColorPicker1: TColorPicker;
     bUndo: TButton;
     bRedo: TButton;
+    sbText: TSpeedButton;
+    sbMove: TSpeedButton;
     procedure FormCreate(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
     procedure bMenuClick(Sender: TObject);
@@ -55,12 +57,14 @@ type
       DataSize: DWORD);
     procedure sbPenClick(Sender: TObject);
     procedure sbEraseClick(Sender: TObject);
+    procedure sbTextClick(Sender: TObject);
     procedure bEraseAllClick(Sender: TObject);
     procedure bCloseToolsClick(Sender: TObject);
     procedure bAnnotateClick(Sender: TObject);
     procedure bSelectColourClick(Sender: TObject);
     procedure bUndoClick(Sender: TObject);
     procedure bRedoClick(Sender: TObject);
+    procedure sbMoveClick(Sender: TObject);
   private
     annotating : Boolean;
     FPdfViewer: TPdfViewer;
@@ -76,9 +80,13 @@ type
     procedure SetAnnotating;
     procedure CreatePdfViewer;
     procedure CreateMarkupOverlay;
+    procedure MarkupTextPlace(Sender: TObject;
+      const APagePt: TAnnotationPoint; APageHeightPx: Single);
     procedure LoadAnnotationsForCurrentPdf;
     procedure SyncMarkupOverlayPage;
     procedure SaveAnnotationsIfNeeded;
+    procedure UpdateUndoRedoButtons;
+    procedure AnnotationsChanged(Sender: TObject);
     procedure ApplyAnnotationColour(AColor: TAlphaColor);
     procedure SetupColourCombo;
     procedure ComboColorBoxChange(Sender: TObject);
@@ -115,7 +123,7 @@ uses
   System.IOUtils,
   Configuration,
   Menu.Form, Settings.Form, ManagePDFs.Form, ManageAudio.Form, ManageSets.Form,
-  About.Form,
+  About.Form, TextAnnotation.Form,
   Font_Ops, Form_Ops;
 
 {$R *.fmx}
@@ -141,6 +149,7 @@ begin
   FCurrentPdfPath := '';
   FScoreId := -1;
   FAnnotations := TScoreAnnotations.Create;
+  FAnnotations.OnChanged := AnnotationsChanged;
 
   CreatePdfViewer;
   CreateMarkupOverlay;
@@ -154,6 +163,10 @@ begin
 
   sbPen.GroupName := 'MarkupTools';
   sbErase.GroupName := 'MarkupTools';
+  sbText.GroupName := 'MarkupTools';
+  sbMove.GroupName := 'MarkupTools';
+  sbText.IsPressed := False;
+  sbMove.IsPressed := False;
   sbPen.IsPressed := True;
   sbErase.IsPressed := False;
   bSelectColour.FontColor := TAlphaColors.Red;
@@ -175,7 +188,8 @@ end; // FormCreate
 procedure TfMain.SetAnnotating;
 begin
   tbAnnotations.Visible := annotating;
-  bAnnotate.Visible := not annotating;
+  bAnnotate.Visible := (not annotating) and
+    (FPdfViewer <> nil) and FPdfViewer.IsDocumentLoaded;
   bMenu.Visible := not annotating;
 
   if FMarkupOverlay <> nil then
@@ -187,10 +201,20 @@ begin
       begin
         FMarkupOverlay.Tool := pmtErase;
       end // if
+      else if sbText.IsPressed then
+      begin
+        FMarkupOverlay.Tool := pmtText;
+      end // else if
+      else if sbMove.IsPressed then
+      begin
+        FMarkupOverlay.Tool := pmtMove;
+      end // else if
       else
       begin
         sbPen.IsPressed := True;
         sbErase.IsPressed := False;
+        sbText.IsPressed := False;
+        sbMove.IsPressed := False;
         FMarkupOverlay.Tool := pmtPen;
       end; // else
     end // if
@@ -204,7 +228,37 @@ begin
   begin
     FPageTurn.Enabled := not annotating;
   end; // if
+  UpdateUndoRedoButtons;
 end;
+
+//***************************************************************************
+//
+// OPERATION : Enable or disable undo/redo according to history and mode.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.UpdateUndoRedoButtons;
+begin
+  bUndo.Enabled := annotating and (FAnnotations <> nil) and FAnnotations.CanUndo;
+  bRedo.Enabled := annotating and (FAnnotations <> nil) and FAnnotations.CanRedo;
+end; // UpdateUndoRedoButtons
+
+//***************************************************************************
+//
+// OPERATION : Refresh undo/redo buttons when the annotation model changes.
+//
+// I/P       : Sender : TObject - The annotations model.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.AnnotationsChanged(Sender: TObject);
+begin
+  UpdateUndoRedoButtons;
+end; // AnnotationsChanged
 
 //***************************************************************************
 //
@@ -474,10 +528,27 @@ end; // bMenuClick
 //  O/P       :
 //
 //***************************************************************************
+//
+// OPERATION : Redo the last undone annotation edit and refresh the overlay.
+//
+// I/P       : Sender : TObject - The redo button.
+//
+// O/P       : None
+//
+//***************************************************************************
 procedure TfMain.bRedoClick(Sender: TObject);
 begin
-  //
-end;
+  if (FAnnotations = nil) or (not FAnnotations.CanRedo) then
+  begin
+    Exit;
+  end; // if
+
+  FAnnotations.Redo;
+  if FMarkupOverlay <> nil then
+  begin
+    FMarkupOverlay.Refresh;
+  end; // if
+end; // bRedoClick
 
 //***************************************************************************
 //
@@ -775,10 +846,27 @@ end; // bSelectColourClick
 //  O/P       :
 //
 //***************************************************************************
+//
+// OPERATION : Undo the last annotation edit and refresh the overlay.
+//
+// I/P       : Sender : TObject - The undo button.
+//
+// O/P       : None
+//
+//***************************************************************************
 procedure TfMain.bUndoClick(Sender: TObject);
 begin
-  //
-end;
+  if (FAnnotations = nil) or (not FAnnotations.CanUndo) then
+  begin
+    Exit;
+  end; // if
+
+  FAnnotations.Undo;
+  if FMarkupOverlay <> nil then
+  begin
+    FMarkupOverlay.Refresh;
+  end; // if
+end; // bUndoClick
 
 //***************************************************************************
 //
@@ -840,6 +928,7 @@ begin
   FMarkupOverlay.HitTest := False;
   FMarkupOverlay.Viewer := FPdfViewer;
   FMarkupOverlay.Annotations := FAnnotations;
+  FMarkupOverlay.OnTextPlace := MarkupTextPlace;
   FMarkupOverlay.PageIndex := -1;
   FMarkupOverlay.BringToFront;
 end; // CreateMarkupOverlay
@@ -980,6 +1069,8 @@ begin
 
   sbPen.IsPressed := True;
   sbErase.IsPressed := False;
+  sbText.IsPressed := False;
+  sbMove.IsPressed := False;
   FMarkupOverlay.Tool := pmtPen;
 end;
 
@@ -1004,8 +1095,109 @@ begin
 
   sbErase.IsPressed := True;
   sbPen.IsPressed := False;
+  sbText.IsPressed := False;
+  sbMove.IsPressed := False;
   FMarkupOverlay.Tool := pmtErase;
 end;
+
+//***************************************************************************
+//
+// OPERATION : Switch to overlay move mode (select and drag annotations).
+//
+// I/P       : Sender : TObject - The move speed button.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.sbMoveClick(Sender: TObject);
+begin
+  if FMarkupOverlay = nil then
+  begin
+    Exit;
+  end; // if
+
+  sbMove.IsPressed := True;
+  sbPen.IsPressed := False;
+  sbErase.IsPressed := False;
+  sbText.IsPressed := False;
+  FMarkupOverlay.Tool := pmtMove;
+end; // sbMoveClick
+
+//***************************************************************************
+//
+// OPERATION : Switch to overlay text-placement mode (sticky mode).
+//
+// I/P       : Sender : TObject - The text speed button.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.sbTextClick(Sender: TObject);
+begin
+  if FMarkupOverlay = nil then
+  begin
+    Exit;
+  end; // if
+
+  sbText.IsPressed := True;
+  sbPen.IsPressed := False;
+  sbErase.IsPressed := False;
+  sbMove.IsPressed := False;
+  FMarkupOverlay.Tool := pmtText;
+end; // sbTextClick
+
+//***************************************************************************
+//
+// OPERATION : Prompt for annotation text at a page point and store it.
+//
+// I/P       : Sender : TObject - The markup overlay.
+//
+//             APagePt : TAnnotationPoint - Normalised click position.
+//
+//             APageHeightPx : Single - Current page display height in pixels.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.MarkupTextPlace(Sender: TObject;
+  const APagePt: TAnnotationPoint; APageHeightPx: Single);
+var
+  textItem: TAnnotationText;
+  sizeNorm: Single;
+
+begin
+  if (FAnnotations = nil) or (FMarkupOverlay = nil) then
+  begin
+    Exit;
+  end; // if
+
+  if (fTextAnnotation = nil) or (not fTextAnnotation.Execute(FMarkupOverlay.PenColor)) then
+  begin
+    Exit;
+  end; // if
+
+  if APageHeightPx > 0 then
+  begin
+    sizeNorm := fTextAnnotation.FontSize / APageHeightPx;
+  end // if
+  else
+  begin
+    sizeNorm := 0.03;
+  end; // else
+
+  textItem := TAnnotationText.Create;
+  textItem.Text := fTextAnnotation.EnteredText;
+  textItem.Color := FMarkupOverlay.PenColor;
+  textItem.Size := sizeNorm;
+  textItem.Bold := fTextAnnotation.IsBold;
+  textItem.Italic := fTextAnnotation.IsItalic;
+  textItem.Underline := fTextAnnotation.IsUnderline;
+  textItem.Strikeout := fTextAnnotation.IsStrikeout;
+  textItem.X := APagePt.X;
+  textItem.Y := APagePt.Y;
+  FAnnotations.AddText(FMarkupOverlay.PageIndex, textItem);
+  FMarkupOverlay.Refresh;
+end; // MarkupTextPlace
 
 //***************************************************************************
 //
@@ -1043,6 +1235,7 @@ begin
     Caption := 'KED PDF Viewer - ' + TPath.GetFileName(AFilePath);
     LoadAnnotationsForCurrentPdf;
     UpdateStatusBar;
+    SetAnnotating;
     FPdfViewer.SetFocus;
   except
     on E: EPdfException do
@@ -1052,6 +1245,7 @@ begin
       FScoreId := -1;
       SyncMarkupOverlayPage;
       UpdateStatusBar;
+      SetAnnotating;
     end; // on
   end; // try
 end; // LoadPdfFile
