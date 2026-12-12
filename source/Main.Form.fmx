@@ -43,7 +43,7 @@ object fMain: TfMain
     Size.Width = 40.000000000000000000
     Size.Height = 40.000000000000000000
     Size.PlatformDefault = False
-    TabOrder = 1
+    TabOrder = 2
     Text = #61641
     TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
     TextSettings.Trimming = None
@@ -63,6 +63,176 @@ object fMain: TfMain
   object MediaPlayer1: TMediaPlayer
     Left = 315
     Top = 280
+  end
+  object tbAnnotations: TToolBar
+    Size.Width = 800.000000000000000000
+    Size.Height = 36.000000000000000000
+    Size.PlatformDefault = False
+    TabOrder = 7
+    object bCloseTools: TButton
+      Align = Right
+      Cancel = True
+      StyledSettings = [Style, FontColor]
+      Margins.Left = 3.000000000000000000
+      Margins.Top = 3.000000000000000000
+      Margins.Right = 10.000000000000000000
+      Margins.Bottom = 3.000000000000000000
+      Position.X = 760.000000000000000000
+      Position.Y = 3.000000000000000000
+      Size.Width = 30.000000000000000000
+      Size.Height = 30.000000000000000000
+      Size.PlatformDefault = False
+      TabOrder = 8
+      Text = #61536
+      TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+      TextSettings.Trimming = None
+      ParentShowHint = False
+      ShowHint = True
+      OnClick = bCloseToolsClick
+    end
+    object bEraseAll: TButton
+      Align = Right
+      Cancel = True
+      StyledSettings = [Style, FontColor]
+      Margins.Left = 3.000000000000000000
+      Margins.Top = 3.000000000000000000
+      Margins.Right = 20.000000000000000000
+      Margins.Bottom = 3.000000000000000000
+      Position.X = 707.000000000000000000
+      Position.Y = 3.000000000000000000
+      Size.Width = 30.000000000000000000
+      Size.Height = 30.000000000000000000
+      Size.PlatformDefault = False
+      TabOrder = 7
+      Text = #61944
+      TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+      TextSettings.Trimming = None
+      ParentShowHint = False
+      ShowHint = True
+      OnClick = bEraseAllClick
+    end
+    object sbPen: TSpeedButton
+      StaysPressed = True
+      Align = Right
+      StyledSettings = [Style, FontColor]
+      Margins.Left = 3.000000000000000000
+      Margins.Top = 3.000000000000000000
+      Margins.Right = 20.000000000000000000
+      Margins.Bottom = 3.000000000000000000
+      Position.X = 601.000000000000000000
+      Position.Y = 3.000000000000000000
+      Size.Width = 30.000000000000000000
+      Size.Height = 30.000000000000000000
+      Size.PlatformDefault = False
+      Text = #62212
+      TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+      TextSettings.Trimming = None
+      OnClick = sbPenClick
+    end
+    object sbErase: TSpeedButton
+      StaysPressed = True
+      Align = Right
+      StyledSettings = [Style, FontColor]
+      Margins.Left = 3.000000000000000000
+      Margins.Top = 3.000000000000000000
+      Margins.Right = 20.000000000000000000
+      Margins.Bottom = 3.000000000000000000
+      Position.X = 654.000000000000000000
+      Position.Y = 3.000000000000000000
+      Size.Width = 30.000000000000000000
+      Size.Height = 30.000000000000000000
+      Size.PlatformDefault = False
+      Text = #61741
+      TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+      TextSettings.Trimming = None
+      OnClick = sbEraseClick
+    end
+    object bSelectColour: TButton
+      Align = Right
+      Cancel = True
+      StyledSettings = [Style]
+      Margins.Left = 3.000000000000000000
+      Margins.Top = 3.000000000000000000
+      Margins.Right = 20.000000000000000000
+      Margins.Bottom = 3.000000000000000000
+      Position.X = 548.000000000000000000
+      Position.Y = 3.000000000000000000
+      Size.Width = 30.000000000000000000
+      Size.Height = 30.000000000000000000
+      Size.PlatformDefault = False
+      TabOrder = 6
+      Text = #62783
+      TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+      TextSettings.Trimming = None
+      ParentShowHint = False
+      ShowHint = True
+      OnClick = bSelectColourClick
+    end
+    object bUndo: TButton
+      Align = Right
+      Cancel = True
+      StyledSettings = [Style]
+      Margins.Left = 3.000000000000000000
+      Margins.Top = 3.000000000000000000
+      Margins.Right = 20.000000000000000000
+      Margins.Bottom = 3.000000000000000000
+      Position.X = 442.000000000000000000
+      Position.Y = 3.000000000000000000
+      Size.Width = 30.000000000000000000
+      Size.Height = 30.000000000000000000
+      Size.PlatformDefault = False
+      TabOrder = 5
+      Text = #61666
+      TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+      TextSettings.Trimming = None
+      ParentShowHint = False
+      ShowHint = True
+      OnClick = bUndoClick
+    end
+    object bRedo: TButton
+      Align = Right
+      Cancel = True
+      StyledSettings = [Style]
+      Margins.Left = 3.000000000000000000
+      Margins.Top = 3.000000000000000000
+      Margins.Right = 20.000000000000000000
+      Margins.Bottom = 3.000000000000000000
+      Position.X = 495.000000000000000000
+      Position.Y = 3.000000000000000000
+      Size.Width = 30.000000000000000000
+      Size.Height = 30.000000000000000000
+      Size.PlatformDefault = False
+      TabOrder = 4
+      Text = #61470
+      TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+      TextSettings.Trimming = None
+      ParentShowHint = False
+      ShowHint = True
+      OnClick = bRedoClick
+    end
+  end
+  object bAnnotate: TButton
+    Anchors = [akTop, akRight]
+    StyledSettings = [Style, FontColor]
+    Position.X = 755.000000000000000000
+    Position.Y = 5.000000000000000000
+    Size.Width = 40.000000000000000000
+    Size.Height = 40.000000000000000000
+    Size.PlatformDefault = False
+    TabOrder = 1
+    Text = #62212
+    TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+    TextSettings.Trimming = None
+    OnClick = bAnnotateClick
+  end
+  object ColorPicker1: TColorPicker
+    Position.X = 510.000000000000000000
+    Position.Y = 265.000000000000000000
+    Size.Width = 32.000000000000000000
+    Size.Height = 160.000000000000000000
+    Size.PlatformDefault = False
+    TabOrder = 13
+    Visible = False
   end
   object cpDrv: TCommPortDriver
     Port = pnCustom

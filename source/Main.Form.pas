@@ -1,4 +1,4 @@
-{*******************************************************************************
+﻿{*******************************************************************************
   Unit: Main.Form
 
   FMX port of the VCL score viewer shell.
@@ -10,6 +10,7 @@ interface
 
 uses
   System.SysUtils,
+  Winapi.Windows,
   System.Types,
   System.UITypes,
   System.Classes,
@@ -19,10 +20,15 @@ uses
   FMX.Dialogs,
   FMX.Controls.Presentation,
   FMX.StdCtrls,
+  FMX.Colors,
   DX.Pdf.Viewer.FMX,
   DX.Pdf.Document,
-  Pdf.PageTurn.Touch, CPDrv,
-  Footswitch.Serial, FMX.Media;
+  Pdf.PageTurn.Touch,
+  Pdf.Markup.Overlay,
+  Score.Annotations,
+  CPDrv,
+  Footswitch.Serial,
+  FMX.Media;
 
 type
   TfMain = class(TForm)
@@ -33,17 +39,54 @@ type
     cpDrv: TCommPortDriver;
     timEvents: TTimer;
     MediaPlayer1: TMediaPlayer;
+    tbAnnotations: TToolBar;
+    bCloseTools: TButton;
+    bEraseAll: TButton;
+    sbPen: TSpeedButton; sbErase: TSpeedButton;
+    bAnnotate: TButton;
+    bSelectColour: TButton;
+    ColorPicker1: TColorPicker;
+    bUndo: TButton;
+    bRedo: TButton;
     procedure FormCreate(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
     procedure bMenuClick(Sender: TObject);
     procedure cpDrvReceiveData(Sender: TObject; DataPtr: Pointer;
       DataSize: DWORD);
+    procedure sbPenClick(Sender: TObject);
+    procedure sbEraseClick(Sender: TObject);
+    procedure bEraseAllClick(Sender: TObject);
+    procedure bCloseToolsClick(Sender: TObject);
+    procedure bAnnotateClick(Sender: TObject);
+    procedure bSelectColourClick(Sender: TObject);
+    procedure bUndoClick(Sender: TObject);
+    procedure bRedoClick(Sender: TObject);
   private
+    annotating : Boolean;
     FPdfViewer: TPdfViewer;
     FCurrentPdfPath: string;
     FPageTurn: TPdfPageTurnTouch;
     FFoot: TFootswitchSerial;
+    FAnnotations: TScoreAnnotations;
+    FMarkupOverlay: TPdfMarkupOverlay;
+    FScoreId: Int64;
+    FComboColorBox: TComboColorBox;
+    FColourPopup: TPopup;
+    FLastColourClickTick: UInt64;
+    procedure SetAnnotating;
     procedure CreatePdfViewer;
+    procedure CreateMarkupOverlay;
+    procedure LoadAnnotationsForCurrentPdf;
+    procedure SyncMarkupOverlayPage;
+    procedure SaveAnnotationsIfNeeded;
+    procedure ApplyAnnotationColour(AColor: TAlphaColor);
+    procedure SetupColourCombo;
+    procedure ComboColorBoxChange(Sender: TObject);
+    procedure AcceptAnnotationColourAndClose;
+    procedure ColourPopupAcceptClick(Sender: TObject);
+    procedure ColourQuadMouseUp(Sender: TObject; Button: TMouseButton;
+      Shift: TShiftState; X, Y: Single);
+    procedure WireColourComboCloseHandlers;
     procedure UpdateStatusBar;
     procedure OnPdfViewerPageChanged(Sender: TObject);
     procedure OpenSettings;
@@ -96,8 +139,11 @@ begin
   LoadFormSizePosition(self, progConfig, 'Main\Form');
 
   FCurrentPdfPath := '';
+  FScoreId := -1;
+  FAnnotations := TScoreAnnotations.Create;
 
   CreatePdfViewer;
+  CreateMarkupOverlay;
   UpdateStatusBar;
   ProcessCommandLineParams;
 
@@ -105,7 +151,60 @@ begin
   FFoot.OnPedal := FootPedal;
   FFoot.OnStatusChanged := FootStatusChanged;
   FFoot.Start;
+
+  sbPen.GroupName := 'MarkupTools';
+  sbErase.GroupName := 'MarkupTools';
+  sbPen.IsPressed := True;
+  sbErase.IsPressed := False;
+  bSelectColour.FontColor := TAlphaColors.Red;
+  SetupColourCombo;
+
+  annotating := FALSE;
+  SetAnnotating;
 end; // FormCreate
+
+//***************************************************************************
+//
+//  OPERATION :
+//
+//  I/P       :
+//
+//  O/P       :
+//
+//***************************************************************************
+procedure TfMain.SetAnnotating;
+begin
+  tbAnnotations.Visible := annotating;
+  bAnnotate.Visible := not annotating;
+  bMenu.Visible := not annotating;
+
+  if FMarkupOverlay <> nil then
+  begin
+    FMarkupOverlay.CaptureEnabled := annotating;
+    if annotating then
+    begin
+      if sbErase.IsPressed then
+      begin
+        FMarkupOverlay.Tool := pmtErase;
+      end // if
+      else
+      begin
+        sbPen.IsPressed := True;
+        sbErase.IsPressed := False;
+        FMarkupOverlay.Tool := pmtPen;
+      end; // else
+    end // if
+    else
+    begin
+      FMarkupOverlay.Tool := pmtNone;
+    end; // else
+  end; // if
+
+  if FPageTurn <> nil then
+  begin
+    FPageTurn.Enabled := not annotating;
+  end; // if
+end;
 
 //***************************************************************************
 //
@@ -120,9 +219,13 @@ procedure TfMain.FormDestroy(Sender: TObject);
 begin
   SaveFormSizePosition(self, progConfig, 'Main\Form');
 
+  SaveAnnotationsIfNeeded;
+
+  FreeAndNil(FMarkupOverlay);
   FreeAndNil(FPageTurn);
   FreeAndNil(FFoot);
   FreeAndNil(FPdfViewer);
+  FreeAndNil(FAnnotations);
 end; // FormDestroy
 
 //***************************************************************************
@@ -245,6 +348,89 @@ end;
 
 //***************************************************************************
 //
+// OPERATION :
+//
+// I/P       :
+//
+// O/P       :
+//
+//***************************************************************************
+procedure TfMain.bAnnotateClick(Sender: TObject);
+begin
+  if (FPdfViewer = nil) or (not FPdfViewer.IsDocumentLoaded) then
+  begin
+    ShowMessage('Open a PDF before annotating.');
+    Exit;
+  end; // if
+
+  if FScoreId < 0 then
+  begin
+    FScoreId := FindScoreIdByPdfPath(FCurrentPdfPath);
+  end; // if
+
+  if FScoreId < 0 then
+  begin
+    ShowMessage('This PDF is not in the catalog. Annotations will not be saved until it is added under Manage PDFs.');
+  end; // if
+
+  annotating := TRUE;
+  SetAnnotating;
+end;
+
+//***************************************************************************
+//
+//  OPERATION : Save all annotations (if any were added) and close the toolbar
+//
+//  I/P       :
+//
+//  O/P       :
+//
+//***************************************************************************
+procedure TfMain.bCloseToolsClick(Sender: TObject);
+begin
+  SaveAnnotationsIfNeeded;
+  annotating := FALSE;
+  SetAnnotating;
+end;
+
+//***************************************************************************
+//
+//  OPERATION : Following a prompt, allow erasure of all annotations on the
+//              current page
+//
+//              A button to clear all annotations on a multi-page document
+//              (only visible if the PDF is actually a multi-page document)
+//              can be added later.
+//
+//  I/P       :
+//
+//  O/P       :
+//
+//***************************************************************************
+procedure TfMain.bEraseAllClick(Sender: TObject);
+begin
+  if (FAnnotations = nil) or (FMarkupOverlay = nil) then
+  begin
+    Exit;
+  end; // if
+
+  if FMarkupOverlay.PageIndex < 0 then
+  begin
+    Exit;
+  end; // if
+
+  if MessageDlg('Clear all annotations on this page?',
+    TMsgDlgType.mtConfirmation, [TMsgDlgBtn.mbYes, TMsgDlgBtn.mbNo], 0) <> mrYes then
+  begin
+    Exit;
+  end; // if
+
+  FAnnotations.ClearPage(FMarkupOverlay.PageIndex);
+  FMarkupOverlay.Refresh;
+end;
+
+//***************************************************************************
+//
 // OPERATION : Show the operation menu and run the chosen command.
 //
 // I/P       : Sender : TObject - The menu button.
@@ -288,6 +474,321 @@ end; // bMenuClick
 //  O/P       :
 //
 //***************************************************************************
+procedure TfMain.bRedoClick(Sender: TObject);
+begin
+  //
+end;
+
+//***************************************************************************
+//
+// OPERATION : Apply a chosen colour to new pen strokes and the colour button.
+//
+// I/P       : AColor : TAlphaColor - Colour for subsequent strokes.
+//
+// O/P       : None
+//
+//***************************************************************************
+//
+// OPERATION : Apply a chosen colour to new pen strokes and the colour box.
+//
+// I/P       : AColor : TAlphaColor - Colour for subsequent strokes.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.ApplyAnnotationColour(AColor: TAlphaColor);
+begin
+  if FMarkupOverlay <> nil then
+  begin
+    FMarkupOverlay.PenColor := AColor;
+  end; // if
+
+  if (FComboColorBox <> nil) and (FComboColorBox.Color <> AColor) then
+  begin
+    FComboColorBox.Color := AColor;
+  end; // if
+
+  bSelectColour.FontColor := AColor;
+end; // ApplyAnnotationColour
+
+//***************************************************************************
+//
+// OPERATION : Place a compact TComboColorBox on the annotation toolbar for
+//             pen colour selection.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.SetupColourCombo;
+begin
+  // Hue-strip picker is unused; keep the designer control hidden.
+  if ColorPicker1 <> nil then
+  begin
+    ColorPicker1.Visible := False;
+    ColorPicker1.HitTest := False;
+  end; // if
+
+  // Colour is chosen from the combo box; hide the old icon button.
+  bSelectColour.Visible := False;
+
+  FComboColorBox := TComboColorBox.Create(Self);
+  FComboColorBox.Parent := tbAnnotations;
+  FComboColorBox.Align := TAlignLayout.Right;
+  FComboColorBox.Width := 72;
+  FComboColorBox.Margins.Rect := RectF(3, 3, 20, 3);
+  FComboColorBox.UseAlpha := False;
+  FComboColorBox.Color := TAlphaColors.Red;
+  FComboColorBox.OnChange := ComboColorBoxChange;
+  FComboColorBox.Hint := 'Annotation colour';
+  FComboColorBox.ShowHint := True;
+  WireColourComboCloseHandlers;
+end; // SetupColourCombo
+
+//***************************************************************************
+//
+// OPERATION : Find the combo dropdown colour swatch and close the popup when
+//             it is double-clicked.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+//
+// OPERATION : Find the combo dropdown colour swatch / panel and close the
+//             popup when either is double-clicked.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+//
+// OPERATION : Accept the current combo colour, switch to pen, and close the
+//             colour dropdown.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.AcceptAnnotationColourAndClose;
+begin
+  if FComboColorBox = nil then
+  begin
+    Exit;
+  end; // if
+
+  ApplyAnnotationColour(FComboColorBox.Color);
+
+  sbPen.IsPressed := True;
+  sbErase.IsPressed := False;
+  if FMarkupOverlay <> nil then
+  begin
+    FMarkupOverlay.Tool := pmtPen;
+  end; // if
+
+  if FColourPopup <> nil then
+  begin
+    FColourPopup.IsOpen := False;
+  end // if
+  else
+  begin
+    FComboColorBox.DropDown;
+  end; // else
+end; // AcceptAnnotationColourAndClose
+
+//***************************************************************************
+//
+// OPERATION : Accept and close when the preview swatch is clicked.
+//
+// I/P       : Sender : TObject - The preview colour swatch.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.ColourPopupAcceptClick(Sender: TObject);
+begin
+  AcceptAnnotationColourAndClose;
+end; // ColourPopupAcceptClick
+
+//***************************************************************************
+//
+// OPERATION : Detect a second quick release on the colour quad as a
+//             double-click / confirm, then accept and close. FMX OnDblClick
+//             is unreliable here because the quad uses mouse capture for drag.
+//
+// I/P       : Sender, Button, Shift, X, Y - Standard FMX mouse-up arguments.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.ColourQuadMouseUp(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Single);
+var
+  nowTick: UInt64;
+  interval: UInt64;
+
+begin
+  if Button <> TMouseButton.mbLeft then
+  begin
+    Exit;
+  end; // if
+
+  nowTick := TThread.GetTickCount64;
+  interval := GetDoubleClickTime;
+
+  if (FLastColourClickTick <> 0) and
+     ((nowTick - FLastColourClickTick) <= interval) then
+  begin
+    FLastColourClickTick := 0;
+    AcceptAnnotationColourAndClose;
+  end // if
+  else
+  begin
+    FLastColourClickTick := nowTick;
+  end; // else
+end; // ColourQuadMouseUp
+
+//***************************************************************************
+//
+// OPERATION : Hook colour-quad mouse-up and preview-swatch click so the
+//             dropdown can be dismissed by clicking the swatch or by a
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.WireColourComboCloseHandlers;
+var
+  i: Integer;
+  j: Integer;
+  child: TFmxObject;
+  nested: TFmxObject;
+  panel: TColorPanel;
+  quad: TColorQuad;
+  box: TColorBox;
+  k: Integer;
+  panelChild: TFmxObject;
+
+begin
+  if FComboColorBox = nil then
+  begin
+    Exit;
+  end; // if
+
+  FColourPopup := nil;
+  FLastColourClickTick := 0;
+
+  for i := 0 to FComboColorBox.ChildrenCount - 1 do
+  begin
+    child := FComboColorBox.Children[i];
+    if not (child is TPopup) then
+    begin
+      Continue;
+    end; // if
+
+    FColourPopup := TPopup(child);
+
+    for j := 0 to FColourPopup.ChildrenCount - 1 do
+    begin
+      nested := FColourPopup.Children[j];
+
+      if nested is TColorBox then
+      begin
+        box := TColorBox(nested);
+        box.OnClick := ColourPopupAcceptClick;
+        box.Hint := 'Click to accept colour';
+        box.ShowHint := True;
+      end; // if
+
+      if nested is TColorPanel then
+      begin
+        panel := TColorPanel(nested);
+        for k := 0 to panel.ChildrenCount - 1 do
+        begin
+          panelChild := panel.Children[k];
+          if panelChild is TColorQuad then
+          begin
+            quad := TColorQuad(panelChild);
+            quad.OnMouseUp := ColourQuadMouseUp;
+          end; // if
+        end; // for
+      end; // if
+    end; // for
+  end; // for
+end; // WireColourComboCloseHandlers
+
+//***************************************************************************
+//
+// OPERATION : Update the pen colour when the combo colour box changes.
+//
+// I/P       : Sender : TObject - The combo colour box.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.ComboColorBoxChange(Sender: TObject);
+begin
+  if FComboColorBox = nil then
+  begin
+    Exit;
+  end; // if
+
+  ApplyAnnotationColour(FComboColorBox.Color);
+
+  sbPen.IsPressed := True;
+  sbErase.IsPressed := False;
+  if FMarkupOverlay <> nil then
+  begin
+    FMarkupOverlay.Tool := pmtPen;
+  end; // if
+end; // ComboColorBoxChange
+
+//***************************************************************************
+//
+// OPERATION : Kept for the designer-linked colour button; opens the combo
+//             colour box dropdown if it is still visible.
+//
+// I/P       : Sender : TObject - The colour toolbar button.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.bSelectColourClick(Sender: TObject);
+begin
+  if FComboColorBox <> nil then
+  begin
+    FComboColorBox.DropDown;
+  end; // if
+end; // bSelectColourClick
+
+//***************************************************************************
+//
+//  OPERATION :
+//
+//  I/P       :
+//
+//  O/P       :
+//
+//***************************************************************************
+procedure TfMain.bUndoClick(Sender: TObject);
+begin
+  //
+end;
+
+//***************************************************************************
+//
+//  OPERATION :
+//
+//  I/P       :
+//
+//  O/P       :
+//
+//***************************************************************************
 procedure TfMain.cpDrvReceiveData(Sender: TObject; DataPtr: Pointer;
   DataSize: DWORD);
 begin
@@ -316,9 +817,118 @@ begin
   FPdfViewer.OnClick := OnPdfViewerPageChanged;
   FPdfViewer.SendToBack;
   bMenu.BringToFront;
+  bAnnotate.BringToFront;
+  tbAnnotations.BringToFront;
 
   FPageTurn := TPdfPageTurnTouch.Create(FPdfViewer);
 end; // CreatePdfViewer
+
+//***************************************************************************
+//
+// OPERATION : Create the transparent markup overlay above the PDF page.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.CreateMarkupOverlay;
+begin
+  FMarkupOverlay := TPdfMarkupOverlay.Create(Self);
+  FMarkupOverlay.Parent := FPdfViewer;
+  FMarkupOverlay.Align := TAlignLayout.Client;
+  FMarkupOverlay.HitTest := False;
+  FMarkupOverlay.Viewer := FPdfViewer;
+  FMarkupOverlay.Annotations := FAnnotations;
+  FMarkupOverlay.PageIndex := -1;
+  FMarkupOverlay.BringToFront;
+end; // CreateMarkupOverlay
+
+//***************************************************************************
+//
+// OPERATION : Resolve the catalog score and load its annotations JSON into
+//             the in-memory model for the open PDF.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.LoadAnnotationsForCurrentPdf;
+begin
+  FScoreId := -1;
+  FAnnotations.Clear;
+
+  if FCurrentPdfPath <> '' then
+  begin
+    FScoreId := FindScoreIdByPdfPath(FCurrentPdfPath);
+    if FScoreId >= 0 then
+    begin
+      LoadScoreAnnotations(FScoreId, FAnnotations);
+    end; // if
+  end; // if
+
+  SyncMarkupOverlayPage;
+end; // LoadAnnotationsForCurrentPdf
+
+//***************************************************************************
+//
+// OPERATION : Point the markup overlay at the viewer's current page and
+//             repaint strokes.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.SyncMarkupOverlayPage;
+begin
+  if FMarkupOverlay = nil then
+  begin
+    Exit;
+  end; // if
+
+  if (FPdfViewer <> nil) and FPdfViewer.IsDocumentLoaded then
+  begin
+    FMarkupOverlay.PageIndex := FPdfViewer.CurrentPageIndex;
+  end // if
+  else
+  begin
+    FMarkupOverlay.PageIndex := -1;
+  end; // else
+
+  FMarkupOverlay.Refresh;
+end; // SyncMarkupOverlayPage
+
+//***************************************************************************
+//
+// OPERATION : Persist dirty annotations JSON for the current catalog score.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.SaveAnnotationsIfNeeded;
+begin
+  if (FAnnotations = nil) or (not FAnnotations.Dirty) then
+  begin
+    Exit;
+  end; // if
+
+  if FScoreId < 0 then
+  begin
+    FScoreId := FindScoreIdByPdfPath(FCurrentPdfPath);
+  end; // if
+
+  if FScoreId < 0 then
+  begin
+    ShowMessage('Annotations were not saved because this PDF is not in the catalog.');
+    Exit;
+  end; // if
+
+  SaveScoreAnnotations(FScoreId, FAnnotations);
+end; // SaveAnnotationsIfNeeded
 
 //***************************************************************************
 //
@@ -349,6 +959,56 @@ end; // ProcessCommandLineParams
 
 //***************************************************************************
 //
+//  OPERATION : Enable pen drawing on the overlay (sticky mode)
+//
+//              While IsPressed, mouse down and drag in the overlay area will
+//              produce lines (in segments?)
+//
+//              Width and colour of lines may be added with additional draw buttons later
+//
+//  I/P       :
+//
+//  O/P       :
+//
+//***************************************************************************
+procedure TfMain.sbPenClick(Sender: TObject);
+begin
+  if FMarkupOverlay = nil then
+  begin
+    Exit;
+  end; // if
+
+  sbPen.IsPressed := True;
+  sbErase.IsPressed := False;
+  FMarkupOverlay.Tool := pmtPen;
+end;
+
+//***************************************************************************
+//
+//  OPERATION : Switch to overlay erase mode (sticky mode).
+//
+//              Erase the nearest item (or an item whose X and Y span contain
+//              the mouse/touch point on click.
+//
+//  I/P       :
+//
+//  O/P       :
+//
+//***************************************************************************
+procedure TfMain.sbEraseClick(Sender: TObject);
+begin
+  if FMarkupOverlay = nil then
+  begin
+    Exit;
+  end; // if
+
+  sbErase.IsPressed := True;
+  sbPen.IsPressed := False;
+  FMarkupOverlay.Tool := pmtErase;
+end;
+
+//***************************************************************************
+//
 // OPERATION : Open a PDF file in the viewer and refresh the window title
 //             and status line.
 //
@@ -359,6 +1019,17 @@ end; // ProcessCommandLineParams
 //***************************************************************************
 procedure TfMain.LoadPdfFile(const AFilePath: string);
 begin
+  if annotating then
+  begin
+    SaveAnnotationsIfNeeded;
+    annotating := FALSE;
+    SetAnnotating;
+  end // if
+  else
+  begin
+    SaveAnnotationsIfNeeded;
+  end; // else
+
   if not TFile.Exists(AFilePath) then
   begin
     ShowMessage('File not found: ' + AFilePath);
@@ -370,12 +1041,16 @@ begin
 
     FCurrentPdfPath := AFilePath;
     Caption := 'KED PDF Viewer - ' + TPath.GetFileName(AFilePath);
+    LoadAnnotationsForCurrentPdf;
     UpdateStatusBar;
     FPdfViewer.SetFocus;
   except
     on E: EPdfException do
     begin
       ShowMessage('Error loading PDF: ' + E.Message);
+      FAnnotations.Clear;
+      FScoreId := -1;
+      SyncMarkupOverlayPage;
       UpdateStatusBar;
     end; // on
   end; // try
@@ -392,6 +1067,8 @@ end; // LoadPdfFile
 //***************************************************************************
 procedure TfMain.OnPdfViewerPageChanged(Sender: TObject);
 begin
+  SaveAnnotationsIfNeeded;
+  SyncMarkupOverlayPage;
   UpdateStatusBar;
 end; // OnPdfViewerPageChanged
 
@@ -511,7 +1188,7 @@ begin
   end // if
   else
   begin
-    Result := 'Footswitch: searching�';
+    Result := 'Footswitch: searching…';
   end; // else
 end; // FootswitchStatusText
 

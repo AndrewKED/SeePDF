@@ -35,6 +35,7 @@ type
     FOldMouseUp: TMouseEvent;
     FSavedSelectionEnabled: Boolean;
     FTracking: Boolean;
+    FEnabled: Boolean;
     FStart: TPointF;
     procedure ViewerMouseDown(Sender: TObject; Button: TMouseButton;
       Shift: TShiftState; X, Y: Single);
@@ -45,9 +46,11 @@ type
     procedure CancelTurn;
     procedure CaptureViewer;
     procedure ReleaseViewer;
+    procedure SetEnabled(const AValue: Boolean);
   public
     constructor Create(AViewer: TPdfViewer);
     destructor Destroy; override;
+    property Enabled: Boolean read FEnabled write SetEnabled;
   end;
 
 implementation
@@ -72,6 +75,7 @@ const
 constructor TPdfPageTurnTouch.Create(AViewer: TPdfViewer);
 begin
   inherited Create;
+  FEnabled := True;
 
   FViewer := AViewer;
   FSavedSelectionEnabled := FViewer.SelectionEnabled;
@@ -215,6 +219,29 @@ end; // FinishTurn
 
 //***************************************************************************
 //
+// OPERATION : Enable or disable page-turn gesture handling.
+//
+// I/P       : AValue : Boolean - False while markup capture is active.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TPdfPageTurnTouch.SetEnabled(const AValue: Boolean);
+begin
+  if FEnabled = AValue then
+  begin
+    Exit;
+  end; // if
+
+  FEnabled := AValue;
+  if not FEnabled then
+  begin
+    CancelTurn;
+  end; // if
+end; // SetEnabled
+
+//***************************************************************************
+//
 // OPERATION : Start a page turn from a left-button or finger press.
 //
 // I/P       : Sender : TObject - The viewer.
@@ -233,6 +260,11 @@ procedure TPdfPageTurnTouch.ViewerMouseDown(Sender: TObject; Button: TMouseButto
 begin
   if Assigned(FOldMouseDown) then
     FOldMouseDown(Sender, Button, Shift, X, Y);
+
+  if not FEnabled then
+  begin
+    Exit;
+  end; // if
 
   if (FViewer = nil) or (not FViewer.IsDocumentLoaded) then
     Exit;
@@ -264,6 +296,11 @@ var
 begin
   if Assigned(FOldMouseUp) then
     FOldMouseUp(Sender, Button, Shift, X, Y);
+
+  if not FEnabled then
+  begin
+    Exit;
+  end; // if
 
   if (Button = TMouseButton.mbLeft) and FTracking and (FViewer <> nil) then
   begin

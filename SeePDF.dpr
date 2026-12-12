@@ -34,7 +34,9 @@ uses
   Footswitch.Serial in 'source\Footswitch.Serial.pas',
   ManagePDFs.Form in 'source\ManagePDFs.Form.pas' {fManagePDFs},
   PlayAudio.Form in 'source\PlayAudio.Form.pas' {fPlayAudio},
-  Character_Ops in '..\..\DUnits12\Character_Ops.pas';
+  Character_Ops in '..\..\DUnits12\Character_Ops.pas',
+  Score.Annotations in 'source\Score.Annotations.pas',
+  Pdf.Markup.Overlay in 'source\Pdf.Markup.Overlay.pas';
 
 {$R *.res}
 var
