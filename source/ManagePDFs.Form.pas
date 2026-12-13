@@ -4,9 +4,10 @@ interface
 
 uses
   System.SysUtils, System.Types, System.UITypes, System.Classes, System.Variants,
-  FMX.Types, FMX.Controls, FMX.Forms, FMX.Graphics, FMX.Dialogs, FMX.StdCtrls,
+  FMX.Types, FMX.Controls, FMX.Forms, FMX.Graphics, FMX.Dialogs, FMX.DialogService.Sync, FMX.StdCtrls,
   FMX.Edit, FMX.Controls.Presentation, FMX.Layouts, System.Rtti, FMX.Grid.Style,
-  FMX.Grid, FMX.ScrollBox, FMX.Memo.Types, FMX.Memo, FMX.ListBox;
+  FMX.Grid, FMX.ScrollBox, FMX.Memo.Types, FMX.Memo, FMX.ListBox,
+  PDFFilter.Form;
 
 type
   TfManagePDFs = class(TForm)
@@ -45,6 +46,9 @@ type
     eComposer: TEdit;
     Label7: TLabel;
     eTempo: TEdit;
+    sbFilter: TSpeedButton;
+    lblListStatus: TLabel;
+    scGenre: TStringColumn;
     procedure bAddClick(Sender: TObject);
     procedure bEditClick(Sender: TObject);
     procedure bAcceptClick(Sender: TObject);
@@ -62,6 +66,8 @@ type
     procedure cbGenrePopup(Sender: TObject);
     procedure bDeleteClick(Sender: TObject);
     procedure bAudioClick(Sender: TObject);
+    procedure sbFilterClick(Sender: TObject);
+    procedure FormDestroy(Sender: TObject);
   private
     { Private declarations }
     type
@@ -82,15 +88,30 @@ type
       sortFwd : Boolean;
       savedId : Int64;
       FselectedFilePath : String;
+      FFilterEnabled: Boolean;
+      FFilterPreviewing: Boolean;
+      FFilterCriteria: TPDFFilterCriteria;
+      FPreviewCriteria: TPDFFilterCriteria;
+      FTotalCount: Integer;
     procedure SelectGenre(const genreId : Integer);
     procedure SetEditing(const editing : Boolean);
     procedure RepairFilePaths;
     procedure LoadRecords(const selectId : Int64);
     procedure ShowSelectedRecord;
+    procedure UpdateFilterButton;
+    procedure UpdateListStatus;
+    function EmptyFilterCriteria: TPDFFilterCriteria;
+    function EffectiveFilterCriteria(out AActive: Boolean): TPDFFilterCriteria;
+    procedure LoadFilterSettings;
+    procedure SaveFilterSettings;
+    procedure FilterPreview(Sender: TObject; const ACriteria: TPDFFilterCriteria);
+    procedure FilterAccepted(Sender: TObject; const ACriteria: TPDFFilterCriteria);
+    procedure FilterCancelled(Sender: TObject);
     function FileAlreadyListed(const fileHash : String;
                                const filePath : String;
                                out existingTitle : String) : Boolean;
     procedure LayoutFileColumns;
+    function GenreName(const genreId: Integer): string;
     function VerticalScrollBarWidth : Single;
   public
     { Public declarations }
@@ -107,8 +128,9 @@ uses
 {$IFDEF MSWINDOWS}
   WinApi.Windows,
 {$ENDIF}
+  FireDAC.Stan.Param, Data.DB,
   Constants, Configuration, Data,
-  Hash_Ops, FMX.Grid_Ops, Str_Ops;
+  Hash_Ops, FMX.Grid_Ops, Str_Ops, Character_Ops;
 
 {$R *.fmx}
 
@@ -374,14 +396,134 @@ end; // RepairFilePaths
 // O/P : None
 //
 //***************************************************************************
+function TfManagePDFs.EmptyFilterCriteria: TPDFFilterCriteria;
+begin
+  Result.Text := '';
+  Result.FilterNames := True;
+  Result.FilterComposer := False;
+  Result.FilterNotes := False;
+  Result.TimeSignature := '';
+  Result.Tempo := '';
+  Result.GenreId := -1;
+  Result.GenreSelected := False;
+end; // EmptyFilterCriteria
+
+function TfManagePDFs.EffectiveFilterCriteria(out AActive: Boolean): TPDFFilterCriteria;
+begin
+  if FFilterPreviewing then
+  begin
+    Result := FPreviewCriteria;
+  end // if
+  else if FFilterEnabled then
+  begin
+    Result := FFilterCriteria;
+  end // else if
+  else
+  begin
+    Result := EmptyFilterCriteria;
+    AActive := False;
+    Exit;
+  end; // else
+
+  if fPDFFilter <> nil then
+  begin
+    AActive := fPDFFilter.CriteriaAreValid(Result);
+  end // if
+  else
+  begin
+    AActive := False;
+  end; // else
+end; // EffectiveFilterCriteria
+
+procedure TfManagePDFs.UpdateFilterButton;
+begin
+  if FFilterEnabled then
+  begin
+    sbFilter.Text := CHAR_FA_FILTERED;
+    sbFilter.IsPressed := True;
+    sbFilter.Hint := 'Clear PDF list filter';
+  end // if
+  else
+  begin
+    sbFilter.Text := CHAR_FA_UNFILTERED;
+    sbFilter.IsPressed := False;
+    sbFilter.Hint := 'Filter PDF list';
+  end; // else
+end; // UpdateFilterButton
+
+procedure TfManagePDFs.UpdateListStatus;
+begin
+  if lblListStatus = nil then
+  begin
+    Exit;
+  end; // if
+
+  if FFilterEnabled or FFilterPreviewing then
+  begin
+    lblListStatus.Text := Format('Showing %d of %d',
+      [sgFiles.RowCount, FTotalCount]);
+  end // if
+  else
+  begin
+    lblListStatus.Text := Format('%d PDFs', [FTotalCount]);
+  end; // else
+end; // UpdateListStatus
+
+procedure TfManagePDFs.LoadFilterSettings;
+begin
+  FFilterCriteria := EmptyFilterCriteria;
+  FFilterCriteria.Text := progConfig.ReadString('ManagePDFs\Filter', 'Text', '');
+  FFilterCriteria.FilterNames :=
+    progConfig.ReadBool('ManagePDFs\Filter', 'Names', True);
+  FFilterCriteria.FilterComposer :=
+    progConfig.ReadBool('ManagePDFs\Filter', 'Composer', False);
+  FFilterCriteria.FilterNotes :=
+    progConfig.ReadBool('ManagePDFs\Filter', 'Notes', False);
+  FFilterCriteria.TimeSignature :=
+    progConfig.ReadString('ManagePDFs\Filter', 'TimeSignature', '');
+  FFilterCriteria.Tempo :=
+    progConfig.ReadString('ManagePDFs\Filter', 'Tempo', '');
+  FFilterCriteria.GenreId :=
+    progConfig.ReadInteger('ManagePDFs\Filter', 'GenreId', -1);
+  FFilterCriteria.GenreSelected :=
+    progConfig.ReadBool('ManagePDFs\Filter', 'GenreSelected', False);
+  FFilterEnabled := progConfig.ReadBool('ManagePDFs\Filter', 'Enabled', False) and
+    (fPDFFilter <> nil) and fPDFFilter.CriteriaAreValid(FFilterCriteria);
+end; // LoadFilterSettings
+
+procedure TfManagePDFs.SaveFilterSettings;
+begin
+  progConfig.WriteBool('ManagePDFs\Filter', 'Enabled', FFilterEnabled);
+  progConfig.WriteString('ManagePDFs\Filter', 'Text', FFilterCriteria.Text);
+  progConfig.WriteBool('ManagePDFs\Filter', 'Names', FFilterCriteria.FilterNames);
+  progConfig.WriteBool('ManagePDFs\Filter', 'Composer',
+    FFilterCriteria.FilterComposer);
+  progConfig.WriteBool('ManagePDFs\Filter', 'Notes', FFilterCriteria.FilterNotes);
+  progConfig.WriteString('ManagePDFs\Filter', 'TimeSignature',
+    FFilterCriteria.TimeSignature);
+  progConfig.WriteString('ManagePDFs\Filter', 'Tempo', FFilterCriteria.Tempo);
+  progConfig.WriteInteger('ManagePDFs\Filter', 'GenreId', FFilterCriteria.GenreId);
+  progConfig.WriteBool('ManagePDFs\Filter', 'GenreSelected',
+    FFilterCriteria.GenreSelected);
+end; // SaveFilterSettings
+
 procedure TfManagePDFs.LoadRecords(const selectId : Int64);
 var
   row : Integer;
   selectRow : Integer;
+  sql: string;
+  whereSql: string;
+  textSql: string;
+  criteria: TPDFFilterCriteria;
+  filterActive: Boolean;
+  pattern: string;
 
 begin
 {TODO -oAndrew Spencer -cGeneric : Repairing should be a maintenance function, under Settings, - not every time}
-  RepairfilePaths;
+  if not FFilterPreviewing then
+  begin
+    RepairfilePaths;
+  end; // if
 
   if (sortFwd) then
   begin
@@ -392,23 +534,110 @@ begin
     scTitle.Header := 'Name (descending alphabetically)';
   end; // else
 
+  DataModule1.query.Close;
+  DataModule1.query.SQL.Text := 'SELECT COUNT(*) AS totalCount FROM scores';
+  DataModule1.query.Open;
+  FTotalCount := DataModule1.query.FieldByName('totalCount').AsInteger;
+  DataModule1.query.Close;
+
+  criteria := EffectiveFilterCriteria(filterActive);
+  whereSql := '';
+  if filterActive then
+  begin
+    if (Trim(criteria.Text) <> '') and
+       (criteria.FilterNames or criteria.FilterComposer or criteria.FilterNotes) then
+    begin
+      textSql := '';
+      if criteria.FilterNames then
+      begin
+        textSql := textSql +
+          '(title LIKE :textPattern OR alternateTitle LIKE :textPattern)';
+      end; // if
+      if criteria.FilterComposer then
+      begin
+        if textSql <> '' then
+        begin
+          textSql := textSql + ' OR ';
+        end; // if
+        textSql := textSql + '(composer LIKE :textPattern)';
+      end; // if
+      if criteria.FilterNotes then
+      begin
+        if textSql <> '' then
+        begin
+          textSql := textSql + ' OR ';
+        end; // if
+        textSql := textSql + '(notes LIKE :textPattern)';
+      end; // if
+      whereSql := '(' + textSql + ')';
+    end; // if
+    if Trim(criteria.TimeSignature) <> '' then
+    begin
+      if whereSql <> '' then
+      begin
+        whereSql := whereSql + ' AND ';
+      end; // if
+      whereSql := whereSql + '(timeSignature LIKE :timeSignature)';
+    end; // if
+    if Trim(criteria.Tempo) <> '' then
+    begin
+      if whereSql <> '' then
+      begin
+        whereSql := whereSql + ' AND ';
+      end; // if
+      whereSql := whereSql + '(tempo LIKE :tempo)';
+    end; // if
+    if criteria.GenreSelected then
+    begin
+      if whereSql <> '' then
+      begin
+        whereSql := whereSql + ' AND ';
+      end; // if
+      whereSql := whereSql + '(genre = :genre)';
+    end; // if
+  end; // if
+
+  sql :=
+    'SELECT id, title, path, alternateTitle, notes, ' +
+    'timeSignature, tempo, genre, composer, ' +
+    'CASE WHEN EXISTS (' +
+    '  SELECT 1 FROM linking WHERE linking.idScore = scores.id' +
+    ') THEN ''Yes'' ELSE ''No'' END AS audioAvailable ' +
+    'FROM scores';
+  if whereSql <> '' then
+  begin
+    sql := sql + ' WHERE ' + whereSql;
+  end; // if
+  sql := sql + ' ' + IfThenS(sortFwd,
+    'ORDER BY title COLLATE NOCASE',
+    'ORDER BY title COLLATE NOCASE DESC');
+
   selectRow := 0;
   sgFiles.BeginUpdate;
   try
     sgFiles.RowCount := 0;
     SetLength(recordDetails, 0);
     DataModule1.query.Close;
-    DataModule1.query.SQL.Text :=
-      'SELECT id, title, path, alternateTitle, notes, ' +
-      'timeSignature, tempo, genre, composer, ' +
-      'CASE WHEN EXISTS (' +
-      '  SELECT 1 FROM linking WHERE linking.idScore = scores.id' +
-      ') THEN ''Yes'' ELSE ''No'' END AS audioAvailable ' +
-      'FROM scores ' +
-      IfThenS(sortFwd,
-        'ORDER BY title COLLATE NOCASE',
-        'ORDER BY title COLLATE NOCASE DESC'
-      );
+    DataModule1.query.SQL.Text := sql;
+    if filterActive and (Trim(criteria.Text) <> '') and
+       (criteria.FilterNames or criteria.FilterComposer or criteria.FilterNotes) then
+    begin
+      pattern := '%' + criteria.Text + '%';
+      DataModule1.query.ParamByName('textPattern').AsString := pattern;
+    end; // if
+    if filterActive and (Trim(criteria.TimeSignature) <> '') then
+    begin
+      DataModule1.query.ParamByName('timeSignature').AsString :=
+        '%' + criteria.TimeSignature + '%';
+    end; // if
+    if filterActive and (Trim(criteria.Tempo) <> '') then
+    begin
+      DataModule1.query.ParamByName('tempo').AsString := '%' + criteria.Tempo + '%';
+    end; // if
+    if filterActive and criteria.GenreSelected then
+    begin
+      DataModule1.query.ParamByName('genre').AsInteger := criteria.GenreId;
+    end; // if
     DataModule1.query.Open;
 
     row := 0;
@@ -416,12 +645,6 @@ begin
     begin
       SetLength(recordDetails, row + 1);
       sgFiles.RowCount := row + 1;
-      sgFiles.Cells[0, row] :=
-        DataModule1.query.FieldByName('title').AsString;
-      sgFiles.Cells[1, row] :=
-        DataModule1.query.FieldByName('timeSignature').AsString;
-      sgFiles.Cells[2, row] :=
-        DataModule1.query.FieldByName('audioAvailable').AsString;
       recordDetails[row].Id :=
         DataModule1.query.FieldByName('id').AsLargeInt;
       recordDetails[row].AlternateTitle :=
@@ -436,10 +659,18 @@ begin
         DataModule1.query.FieldByName('tempo').AsString;
       recordDetails[row].Genre :=
         DataModule1.query.FieldByName('genre').AsInteger;
-        recordDetails[row].Composer :=
+      recordDetails[row].Composer :=
         DataModule1.query.FieldByName('composer').AsString;
+      sgFiles.Cells[0, row] :=
+        DataModule1.query.FieldByName('title').AsString;
+      sgFiles.Cells[1, row] := GenreName(recordDetails[row].Genre);
+      sgFiles.Cells[2, row] := recordDetails[row].TimeSignature;
+      sgFiles.Cells[3, row] :=
+        DataModule1.query.FieldByName('audioAvailable').AsString;
       if recordDetails[row].Id = selectId then
+      begin
         selectRow := row;
+      end; // if
       Inc(row);
       DataModule1.query.Next;
     end; // while
@@ -455,9 +686,12 @@ begin
     savedId := recordDetails[selectRow].Id;
   end // if
   else
+  begin
     sgFiles.Selected := -1;
+  end; // else
   ShowSelectedRecord;
-end; // LoadScores
+  UpdateListStatus;
+end; // LoadRecords
 
 //***************************************************************************
 //
@@ -747,9 +981,34 @@ end; // VerticalScrollBarWidth
 // O/P : None
 //
 //***************************************************************************
+//***************************************************************************
+//
+// OPERATION : Resolve a stored genre id to its display name.
+//
+// I/P       : genreId : Integer - Genre id from the scores table.
+//
+// O/P       : string - Matching TUNE_TYPES name, or blank when unknown.
+//
+//***************************************************************************
+function TfManagePDFs.GenreName(const genreId: Integer): string;
+var
+  n: Integer;
+
+begin
+  Result := '';
+  for n := Low(TUNE_TYPES) to High(TUNE_TYPES) do
+  begin
+    if (TUNE_TYPES[n].id = TTuneType(genreId)) then
+    begin
+      Result := TUNE_TYPES[n].name;
+      Exit;
+    end; // if
+  end; // for
+end; // GenreName
+
 procedure TfManagePDFs.LayoutFileColumns;
 begin
-  ResizeGridColumns(sgFiles, [7, 2, 1]);
+  ResizeGridColumns(sgFiles, [7, 2, 2, 1]);
 end; // LayoutFileColumns
 
 //***************************************************************************
@@ -800,6 +1059,11 @@ begin
   FselectedFilePath := '';
   addingRecord := False;
   SetEditing(FALSE);
+  FFilterEnabled := False;
+  FFilterPreviewing := False;
+  FFilterCriteria := EmptyFilterCriteria;
+  FPreviewCriteria := EmptyFilterCriteria;
+  FTotalCount := 0;
 
   cbGenre.Items.Clear;
   for n := Low(TUNE_TYPES) to High(TUNE_TYPES) do
@@ -807,9 +1071,130 @@ begin
     cbGenre.Items.AddObject(TUNE_TYPES[n].name, TObject(TUNE_TYPES[n].id));
   end; // for
 
+  if fPDFFilter <> nil then
+  begin
+    fPDFFilter.OnPreview := FilterPreview;
+    fPDFFilter.OnAccepted := FilterAccepted;
+    fPDFFilter.OnCancelled := FilterCancelled;
+  end; // if
+
+  LoadFilterSettings;
+  UpdateFilterButton;
+
   sortFwd := True;
   LoadRecords(-1);
 end; // FormCreate
+
+//***************************************************************************
+//
+// OPERATION : Hide the filter form when Manage PDFs is destroyed.
+//
+// I/P       : Sender : TObject - The form being destroyed.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManagePDFs.FormDestroy(Sender: TObject);
+begin
+  if (fPDFFilter <> nil) and fPDFFilter.Visible then
+  begin
+    fPDFFilter.Hide;
+  end; // if
+  if fPDFFilter <> nil then
+  begin
+    fPDFFilter.OnPreview := nil;
+    fPDFFilter.OnAccepted := nil;
+    fPDFFilter.OnCancelled := nil;
+  end; // if
+end; // FormDestroy
+
+//***************************************************************************
+//
+// OPERATION : Toggle PDF list filtering, or open the filter editor.
+//
+// I/P       : Sender : TObject - The filter speed button.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManagePDFs.sbFilterClick(Sender: TObject);
+begin
+  if FFilterEnabled and not FFilterPreviewing then
+  begin
+    FFilterEnabled := False;
+    FFilterPreviewing := False;
+    SaveFilterSettings;
+    UpdateFilterButton;
+    LoadRecords(savedId);
+    Exit;
+  end; // if
+
+  if fPDFFilter = nil then
+  begin
+    Exit;
+  end; // if
+
+  FFilterPreviewing := True;
+  FPreviewCriteria := FFilterCriteria;
+  fPDFFilter.ShowFilter(FFilterCriteria);
+end; // sbFilterClick
+
+//***************************************************************************
+//
+// OPERATION : Live-update the PDF grid while filter criteria are edited.
+//
+// I/P       : Sender : TObject - The filter form.
+//
+//             ACriteria : TPDFFilterCriteria - Current editor values.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManagePDFs.FilterPreview(Sender: TObject;
+  const ACriteria: TPDFFilterCriteria);
+begin
+  FFilterPreviewing := True;
+  FPreviewCriteria := ACriteria;
+  LoadRecords(savedId);
+end; // FilterPreview
+
+//***************************************************************************
+//
+// OPERATION : Commit filter criteria from the editor and keep filtering on.
+//
+// I/P       : Sender : TObject - The filter form.
+//
+//             ACriteria : TPDFFilterCriteria - Accepted values.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManagePDFs.FilterAccepted(Sender: TObject;
+  const ACriteria: TPDFFilterCriteria);
+begin
+  FFilterCriteria := ACriteria;
+  FFilterEnabled := True;
+  FFilterPreviewing := False;
+  SaveFilterSettings;
+  UpdateFilterButton;
+  LoadRecords(savedId);
+end; // FilterAccepted
+
+//***************************************************************************
+//
+// OPERATION : Discard in-progress filter edits and restore the prior list.
+//
+// I/P       : Sender : TObject - The filter form.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManagePDFs.FilterCancelled(Sender: TObject);
+begin
+  FFilterPreviewing := False;
+  UpdateFilterButton;
+  LoadRecords(savedId);
+end; // FilterCancelled
 
 //***************************************************************************
 //
@@ -950,13 +1335,16 @@ begin
   begin
     if FileAlreadyListed(fileHash, filePath, existingTitle) then
     begin
-      if MessageDlg(
+      if TDialogServiceSync.MessageDialog(
            Format(
              'This PDF is already in the list as "%s".%sAdd another entry for it?',
              [existingTitle, sLineBreak]),
            TMsgDlgType.mtWarning,
-           [TMsgDlgBtn.mbYes, TMsgDlgBtn.mbNo], 0) <> mrYes then
-        Exit;
+           [TMsgDlgBtn.mbYes, TMsgDlgBtn.mbNo],
+           TMsgDlgBtn.mbNo, 0) <> mrYes then
+        begin
+          Exit;
+        end; // if
     end; // if
   end; // if
 

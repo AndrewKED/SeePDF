@@ -214,8 +214,8 @@
     </PropertyGroup>
     <PropertyGroup Condition="'$(Cfg_2_Win32)'!=''">
         <AppDPIAwarenessMode>PerMonitorV2</AppDPIAwarenessMode>
-        <VerInfo_Build>28</VerInfo_Build>
-        <VerInfo_Keys>CompanyName=;FileDescription=$(MSBuildProjectName);FileVersion=1.7.0.28;InternalName=;LegalCopyright=;LegalTrademarks=;OriginalFilename=;ProgramID=com.embarcadero.$(MSBuildProjectName);ProductName=$(MSBuildProjectName);ProductVersion=1.7.0.27;Comments=</VerInfo_Keys>
+        <VerInfo_Build>34</VerInfo_Build>
+        <VerInfo_Keys>CompanyName=;FileDescription=$(MSBuildProjectName);FileVersion=1.7.0.34;InternalName=;LegalCopyright=;LegalTrademarks=;OriginalFilename=;ProgramID=com.embarcadero.$(MSBuildProjectName);ProductName=$(MSBuildProjectName);ProductVersion=1.7.0.27;Comments=</VerInfo_Keys>
         <VerInfo_IncludeVerInfo>true</VerInfo_IncludeVerInfo>
         <VerInfo_AutoIncVersion>true</VerInfo_AutoIncVersion>
         <VerInfo_Locale>1033</VerInfo_Locale>
@@ -275,13 +275,17 @@
             <Form>fPlayAudio</Form>
             <FormType>fmx</FormType>
         </DCCReference>
-        <DCCReference Include="..\..\DUnits12\Character_Ops.pas"/>
         <DCCReference Include="source\Score.Annotations.pas"/>
         <DCCReference Include="source\Pdf.Markup.Overlay.pas"/>
         <DCCReference Include="source\TextAnnotation.Form.pas">
             <Form>fTextAnnotation</Form>
             <FormType>fmx</FormType>
         </DCCReference>
+        <DCCReference Include="source\PDFFilter.Form.pas">
+            <Form>fPDFFilter</Form>
+            <FormType>fmx</FormType>
+        </DCCReference>
+        <DCCReference Include="..\..\DUnits12\Character_Ops.pas"/>
         <RcItem Include="Font Awesome 6 Pro-Solid-900.otf">
             <ContainerId>ResourceItem</ContainerId>
             <ResourceType>RCDATA</ResourceType>

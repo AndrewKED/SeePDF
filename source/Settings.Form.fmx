@@ -28,7 +28,7 @@ object fSettings: TfSettings
       Touch.InteractiveGestures = [LongTap, DoubleTap]
       Align = Center
       Anchors = [akLeft, akRight]
-      TabOrder = 38
+      TabOrder = 37
       ReadOnly = True
       Size.Width = 414.000000000000000000
       Size.Height = 22.000000000000000000
@@ -45,7 +45,7 @@ object fSettings: TfSettings
       Size.Width = 60.000000000000000000
       Size.Height = 60.000000000000000000
       Size.PlatformDefault = False
-      TabOrder = 39
+      TabOrder = 38
       Text = #61564
       TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
       TextSettings.Font.Size = 30.000000000000000000
@@ -70,7 +70,7 @@ object fSettings: TfSettings
       Touch.InteractiveGestures = [LongTap, DoubleTap]
       Align = Center
       Anchors = [akLeft, akRight]
-      TabOrder = 38
+      TabOrder = 37
       ReadOnly = True
       Size.Width = 414.000000000000000000
       Size.Height = 22.000000000000000000
@@ -87,7 +87,7 @@ object fSettings: TfSettings
       Size.Width = 60.000000000000000000
       Size.Height = 60.000000000000000000
       Size.PlatformDefault = False
-      TabOrder = 39
+      TabOrder = 38
       Text = #61564
       TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
       TextSettings.Font.Size = 30.000000000000000000

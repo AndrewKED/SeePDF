@@ -21,12 +21,12 @@ uses
   Score.Annotations;
 
 type
-  TPdfMarkupTool = (pmtNone, pmtPen, pmtErase, pmtText, pmtMove);
+  TPdfMarkupTool = (pmtNone, pmtPen, pmtErase, pmtText, pmtMove, pmtShape);
 
   TPdfMarkupTextPlaceEvent = procedure(Sender: TObject;
     const APagePt: TAnnotationPoint; APageHeightPx: Single) of object;
 
-  TMarkupSelectionKind = (mskNone, mskStroke, mskText);
+  TMarkupSelectionKind = (mskNone, mskStroke, mskText, mskShape);
 
   TPdfMarkupOverlay = class(TControl)
   private
@@ -49,6 +49,9 @@ type
     FMoveStart: TAnnotationPoint;
     FDragDX: Single;
     FDragDY: Single;
+    FShaping: Boolean;
+    FShapeStart: TAnnotationPoint;
+    FShapeEnd: TAnnotationPoint;
     procedure SetViewer(const AValue: TPdfViewer);
     procedure SetAnnotations(const AValue: TScoreAnnotations);
     procedure SetPageIndex(const AValue: Integer);
@@ -63,7 +66,7 @@ type
     procedure ClearSelection;
     procedure CancelMoveDrag;
     function ResolveSelection(out AStroke: TAnnotationStroke;
-      out AText: TAnnotationText): Boolean;
+      out AText: TAnnotationText; out AShape: TAnnotationShape): Boolean;
     function PageBoundsToScreen(const APageBounds, APageRect: TRectF): TRectF;
     function ExpandGrabRect(const AScreenBounds: TRectF): TRectF;
     function SelectionGrabRect(const APageRect: TRectF;
@@ -77,6 +80,10 @@ type
     procedure HandleMoveMouseDown(const APagePt: TAnnotationPoint;
       const AScreenPt: TPointF; const APageRect: TRectF);
     procedure ClampDragDelta(const APageBounds: TRectF; var ADX, ADY: Single);
+    procedure BeginShapeRect(const APagePt: TAnnotationPoint);
+    procedure UpdateShapeRect(const APagePt: TAnnotationPoint);
+    procedure EndShapeRect;
+    procedure CancelShapeRect;
   protected
     procedure Paint; override;
     procedure Resize; override;
@@ -119,6 +126,8 @@ const
   CDefaultEraseHitRadius = 0.02;
   CMinGrabPx = 40.0;
   CMoveCommitEpsilon = 0.0005;
+  CMinShapeSize = 0.005;
+  CShapeOutlineWidth = 0.003;
 
 //***************************************************************************
 //
@@ -148,6 +157,7 @@ begin
   FMoving := False;
   FDragDX := 0;
   FDragDY := 0;
+  FShaping := False;
   HitTest := False;
   Stored := False;
   CanFocus := True;
@@ -214,6 +224,7 @@ begin
     EndPenStroke;
   end; // if
   CancelMoveDrag;
+  CancelShapeRect;
   ClearSelection;
 
   FPageIndex := AValue;
@@ -241,6 +252,7 @@ begin
     EndPenStroke;
   end; // if
   CancelMoveDrag;
+  CancelShapeRect;
   if AValue <> pmtMove then
   begin
     ClearSelection;
@@ -276,6 +288,7 @@ begin
   if not AValue then
   begin
     CancelMoveDrag;
+    CancelShapeRect;
     ClearSelection;
     ReleasePointer;
   end; // if
@@ -624,6 +637,7 @@ procedure TPdfMarkupOverlay.EraseAt(const APagePt: TAnnotationPoint);
 var
   stroke: TAnnotationStroke;
   textItem: TAnnotationText;
+  shapeItem: TAnnotationShape;
 
 begin
   if FAnnotations = nil then
@@ -645,6 +659,15 @@ begin
   if textItem <> nil then
   begin
     FAnnotations.DeleteText(FPageIndex, textItem);
+    Refresh;
+    Exit;
+  end; // if
+
+  shapeItem := FAnnotations.FindShapeNear(FPageIndex, APagePt.X, APagePt.Y,
+    FEraseHitRadius);
+  if shapeItem <> nil then
+  begin
+    FAnnotations.DeleteShape(FPageIndex, shapeItem);
     Refresh;
   end; // if
 end; // EraseAt
@@ -716,10 +739,11 @@ end; // CancelMoveDrag
 //
 //***************************************************************************
 function TPdfMarkupOverlay.ResolveSelection(out AStroke: TAnnotationStroke;
-  out AText: TAnnotationText): Boolean;
+  out AText: TAnnotationText; out AShape: TAnnotationShape): Boolean;
 begin
   AStroke := nil;
   AText := nil;
+  AShape := nil;
   Result := False;
   if (FAnnotations = nil) or (FSelKind = mskNone) or (FSelId = '') then
   begin
@@ -737,6 +761,11 @@ begin
         AText := FAnnotations.FindTextById(FPageIndex, FSelId);
         Result := AText <> nil;
       end; // mskText
+    mskShape:
+      begin
+        AShape := FAnnotations.FindShapeById(FPageIndex, FSelId);
+        Result := AShape <> nil;
+      end; // mskShape
   else
     begin
       Result := False;
@@ -823,12 +852,13 @@ function TPdfMarkupOverlay.SelectionGrabRect(const APageRect: TRectF;
 var
   stroke: TAnnotationStroke;
   textItem: TAnnotationText;
+  shapeItem: TAnnotationShape;
   pageBounds: TRectF;
 
 begin
   Result := False;
   ARect := TRectF.Empty;
-  if not ResolveSelection(stroke, textItem) then
+  if not ResolveSelection(stroke, textItem, shapeItem) then
   begin
     Exit;
   end; // if
@@ -837,9 +867,13 @@ begin
   begin
     pageBounds := stroke.Bounds;
   end // if
-  else
+  else if textItem <> nil then
   begin
     pageBounds := textItem.Bounds;
+  end // else if
+  else
+  begin
+    pageBounds := shapeItem.Bounds;
   end; // else
 
   pageBounds.Offset(FDragDX, FDragDY);
@@ -899,6 +933,7 @@ var
   page: TAnnotationPage;
   stroke: TAnnotationStroke;
   textItem: TAnnotationText;
+  shapeItem: TAnnotationShape;
   grab: TRectF;
   i: Integer;
 
@@ -934,6 +969,19 @@ begin
     begin
       AKind := mskStroke;
       AId := stroke.Id;
+      Result := True;
+      Exit;
+    end; // if
+  end; // for
+
+  for i := page.Shapes.Count - 1 downto 0 do
+  begin
+    shapeItem := page.Shapes[i];
+    grab := ExpandGrabRect(PageBoundsToScreen(shapeItem.Bounds, APageRect));
+    if grab.Contains(AScreenPt) then
+    begin
+      AKind := mskShape;
+      AId := shapeItem.Id;
       Result := True;
       Exit;
     end; // if
@@ -975,12 +1023,13 @@ procedure TPdfMarkupOverlay.UpdateMoveDrag(const APagePt: TAnnotationPoint;
 var
   stroke: TAnnotationStroke;
   textItem: TAnnotationText;
+  shapeItem: TAnnotationShape;
   bounds: TRectF;
   dx: Single;
   dy: Single;
 
 begin
-  if (not FMoving) or (not ResolveSelection(stroke, textItem)) then
+  if (not FMoving) or (not ResolveSelection(stroke, textItem, shapeItem)) then
   begin
     Exit;
   end; // if
@@ -991,9 +1040,13 @@ begin
   begin
     bounds := stroke.Bounds;
   end // if
-  else
+  else if textItem <> nil then
   begin
     bounds := textItem.Bounds;
+  end // else if
+  else
+  begin
+    bounds := shapeItem.Bounds;
   end; // else
   ClampDragDelta(bounds, dx, dy);
   FDragDX := dx;
@@ -1014,6 +1067,7 @@ procedure TPdfMarkupOverlay.EndMoveDrag;
 var
   stroke: TAnnotationStroke;
   textItem: TAnnotationText;
+  shapeItem: TAnnotationShape;
   dx: Single;
   dy: Single;
 
@@ -1036,7 +1090,8 @@ begin
     Exit;
   end; // if
 
-  if (FAnnotations = nil) or (not ResolveSelection(stroke, textItem)) then
+  if (FAnnotations = nil) or
+     (not ResolveSelection(stroke, textItem, shapeItem)) then
   begin
     Refresh;
     Exit;
@@ -1046,9 +1101,13 @@ begin
   begin
     FAnnotations.MoveStroke(FPageIndex, stroke, dx, dy);
   end // if
-  else
+  else if textItem <> nil then
   begin
     FAnnotations.MoveText(FPageIndex, textItem, dx, dy);
+  end // else if
+  else
+  begin
+    FAnnotations.MoveShape(FPageIndex, shapeItem, dx, dy);
   end; // else
   Refresh;
 end; // EndMoveDrag
@@ -1094,7 +1153,119 @@ begin
   begin
     ClearSelection;
   end; // else
+
 end; // HandleMoveMouseDown
+
+//***************************************************************************
+//
+// OPERATION : Begin rubber-band rectangle creation at a page point.
+//
+// I/P       : APagePt : TAnnotationPoint - First corner in page space.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TPdfMarkupOverlay.BeginShapeRect(const APagePt: TAnnotationPoint);
+begin
+  FShaping := True;
+  FShapeStart := APagePt;
+  FShapeEnd := APagePt;
+  CapturePointer;
+  Refresh;
+end; // BeginShapeRect
+
+//***************************************************************************
+//
+// OPERATION : Update the opposite corner of the rubber-band rectangle.
+//
+// I/P       : APagePt : TAnnotationPoint - Current pointer page position.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TPdfMarkupOverlay.UpdateShapeRect(const APagePt: TAnnotationPoint);
+begin
+  if not FShaping then
+  begin
+    Exit;
+  end; // if
+
+  FShapeEnd := APagePt;
+  Refresh;
+end; // UpdateShapeRect
+
+//***************************************************************************
+//
+// OPERATION : Abort an in-progress shape rubber-band without committing.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TPdfMarkupOverlay.CancelShapeRect;
+begin
+  if not FShaping then
+  begin
+    Exit;
+  end; // if
+
+  FShaping := False;
+  ReleasePointer;
+  Refresh;
+end; // CancelShapeRect
+
+//***************************************************************************
+//
+// OPERATION : Commit the rubber-band as a filled rectangle annotation.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TPdfMarkupOverlay.EndShapeRect;
+var
+  shapeItem: TAnnotationShape;
+  bounds: TRectF;
+
+begin
+  if not FShaping then
+  begin
+    Exit;
+  end; // if
+
+  FShaping := False;
+  ReleasePointer;
+
+  bounds := RectF(
+    Min(FShapeStart.X, FShapeEnd.X),
+    Min(FShapeStart.Y, FShapeEnd.Y),
+    Max(FShapeStart.X, FShapeEnd.X),
+    Max(FShapeStart.Y, FShapeEnd.Y));
+  if (bounds.Width < CMinShapeSize) or (bounds.Height < CMinShapeSize) then
+  begin
+    Refresh;
+    Exit;
+  end; // if
+
+  if FAnnotations = nil then
+  begin
+    Refresh;
+    Exit;
+  end; // if
+
+  shapeItem := TAnnotationShape.Create;
+  shapeItem.Color := FPenColor;
+  shapeItem.X1 := bounds.Left;
+  shapeItem.Y1 := bounds.Top;
+  shapeItem.X2 := bounds.Right;
+  shapeItem.Y2 := bounds.Bottom;
+  FAnnotations.AddShape(FPageIndex, shapeItem);
+  Refresh;
+end; // EndShapeRect
+
+
 
 //***************************************************************************
 procedure TPdfMarkupOverlay.MouseDown(Button: TMouseButton; Shift: TShiftState;
@@ -1143,6 +1314,10 @@ begin
       begin
         HandleMoveMouseDown(pagePt, TPointF.Create(X, Y), pageRect);
       end; // pmtMove
+    pmtShape:
+      begin
+        BeginShapeRect(pagePt);
+      end; // pmtShape
   else
     begin
       // no tool
@@ -1187,6 +1362,12 @@ begin
     Exit;
   end; // if
 
+  if FShaping and (FTool = pmtShape) then
+  begin
+    UpdateShapeRect(pagePt);
+    Exit;
+  end; // if
+
   if FDrawing and (FTool = pmtPen) then
   begin
     ContinuePenStroke(pagePt);
@@ -1215,6 +1396,11 @@ begin
   if FMoving then
   begin
     EndMoveDrag;
+  end; // if
+
+  if FShaping then
+  begin
+    EndShapeRect;
   end; // if
 
   if FDrawing then
@@ -1247,6 +1433,11 @@ begin
     CancelMoveDrag;
     Key := 0;
   end // if
+  else if FShaping then
+  begin
+    CancelShapeRect;
+    Key := 0;
+  end // else if
   else if FSelKind <> mskNone then
   begin
     ClearSelection;
@@ -1269,6 +1460,7 @@ var
   page: TAnnotationPage;
   stroke: TAnnotationStroke;
   textItem: TAnnotationText;
+  shapeItem: TAnnotationShape;
   i: Integer;
   thickness: Single;
   p0: TPointF;
@@ -1282,6 +1474,9 @@ var
   ox: Single;
   oy: Single;
   grab: TRectF;
+  shapeBounds: TRectF;
+  screenBounds: TRectF;
+  outlineW: Single;
 
 begin
   inherited;
@@ -1305,6 +1500,37 @@ begin
   begin
     Exit;
   end; // if
+
+  Canvas.Fill.Kind := TBrushKind.Solid;
+  Canvas.Stroke.Kind := TBrushKind.Solid;
+  Canvas.Stroke.Join := TStrokeJoin.Round;
+  Canvas.Stroke.Cap := TStrokeCap.Round;
+
+  for shapeItem in page.Shapes do
+  begin
+    ox := 0;
+    oy := 0;
+    if (FSelKind = mskShape) and (shapeItem.Id = FSelId) then
+    begin
+      ox := FDragDX;
+      oy := FDragDY;
+    end; // if
+
+    shapeBounds := shapeItem.Bounds;
+    shapeBounds.Offset(ox, oy);
+    screenBounds := PageBoundsToScreen(shapeBounds, pageRect);
+    Canvas.Fill.Color := shapeItem.Color;
+    Canvas.FillRect(screenBounds, 0, 0, AllCorners, 1);
+    outlineW := CShapeOutlineWidth * pageRect.Width;
+    if outlineW < 1 then
+    begin
+      outlineW := 1;
+    end; // if
+    Canvas.Stroke.Color := shapeItem.Color;
+    Canvas.Stroke.Thickness := outlineW;
+    Canvas.Stroke.Dash := TStrokeDash.Solid;
+    Canvas.DrawRect(screenBounds, 0, 0, AllCorners, 1);
+  end; // for
 
   Canvas.Stroke.Kind := TBrushKind.Solid;
   Canvas.Stroke.Join := TStrokeJoin.Round;
@@ -1397,6 +1623,22 @@ begin
         lines[lineIndex], False, 1, [], TTextAlign.Leading, TTextAlign.Leading);
     end; // for
   end; // for
+
+  if FShaping then
+  begin
+    shapeBounds := RectF(
+      Min(FShapeStart.X, FShapeEnd.X),
+      Min(FShapeStart.Y, FShapeEnd.Y),
+      Max(FShapeStart.X, FShapeEnd.X),
+      Max(FShapeStart.Y, FShapeEnd.Y));
+    screenBounds := PageBoundsToScreen(shapeBounds, pageRect);
+    Canvas.Stroke.Kind := TBrushKind.Solid;
+    Canvas.Stroke.Color := FPenColor;
+    Canvas.Stroke.Thickness := 1;
+    Canvas.Stroke.Dash := TStrokeDash.Dash;
+    Canvas.DrawRect(screenBounds, 0, 0, AllCorners, 1);
+    Canvas.Stroke.Dash := TStrokeDash.Solid;
+  end; // if
 
   if SelectionGrabRect(pageRect, grab) then
   begin

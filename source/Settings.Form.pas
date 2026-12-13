@@ -10,7 +10,7 @@ uses
   FMX.Dialogs,
 {$ENDIF}
   FMX.Types, FMX.Controls, FMX.Forms, FMX.Graphics, FMX.StdCtrls,
-  FMX.Edit, FMX.Controls.Presentation, FMX.Layouts;
+  FMX.Edit, FMX.Controls.Presentation, FMX.Layouts, FMX.Dialogs;
 
 type
   TfSettings = class(TForm)

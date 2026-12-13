@@ -82,7 +82,7 @@ object fMain: TfMain
       Size.Width = 30.000000000000000000
       Size.Height = 30.000000000000000000
       Size.PlatformDefault = False
-      TabOrder = 8
+      TabOrder = 7
       Text = #61536
       TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
       TextSettings.Trimming = None
@@ -103,7 +103,7 @@ object fMain: TfMain
       Size.Width = 30.000000000000000000
       Size.Height = 30.000000000000000000
       Size.PlatformDefault = False
-      TabOrder = 7
+      TabOrder = 6
       Text = #61944
       TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
       TextSettings.Trimming = None
@@ -119,7 +119,7 @@ object fMain: TfMain
       Margins.Top = 3.000000000000000000
       Margins.Right = 20.000000000000000000
       Margins.Bottom = 3.000000000000000000
-      Position.X = 495.000000000000000000
+      Position.X = 296.000000000000000000
       Position.Y = 3.000000000000000000
       Size.Width = 30.000000000000000000
       Size.Height = 30.000000000000000000
@@ -135,9 +135,9 @@ object fMain: TfMain
       StyledSettings = [Style, FontColor]
       Margins.Left = 3.000000000000000000
       Margins.Top = 3.000000000000000000
-      Margins.Right = 20.000000000000000000
+      Margins.Right = 40.000000000000000000
       Margins.Bottom = 3.000000000000000000
-      Position.X = 654.000000000000000000
+      Position.X = 508.000000000000000000
       Position.Y = 3.000000000000000000
       Size.Width = 30.000000000000000000
       Size.Height = 30.000000000000000000
@@ -147,27 +147,6 @@ object fMain: TfMain
       TextSettings.Trimming = None
       OnClick = sbEraseClick
     end
-    object bSelectColour: TButton
-      Align = Right
-      Cancel = True
-      StyledSettings = [Style]
-      Margins.Left = 3.000000000000000000
-      Margins.Top = 3.000000000000000000
-      Margins.Right = 20.000000000000000000
-      Margins.Bottom = 3.000000000000000000
-      Position.X = 442.000000000000000000
-      Position.Y = 3.000000000000000000
-      Size.Width = 30.000000000000000000
-      Size.Height = 30.000000000000000000
-      Size.PlatformDefault = False
-      TabOrder = 6
-      Text = #62783
-      TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
-      TextSettings.Trimming = None
-      ParentShowHint = False
-      ShowHint = True
-      OnClick = bSelectColourClick
-    end
     object bUndo: TButton
       Align = Right
       Cancel = True
@@ -176,7 +155,7 @@ object fMain: TfMain
       Margins.Top = 3.000000000000000000
       Margins.Right = 20.000000000000000000
       Margins.Bottom = 3.000000000000000000
-      Position.X = 336.000000000000000000
+      Position.X = 581.000000000000000000
       Position.Y = 3.000000000000000000
       Size.Width = 30.000000000000000000
       Size.Height = 30.000000000000000000
@@ -195,9 +174,9 @@ object fMain: TfMain
       StyledSettings = [Style]
       Margins.Left = 3.000000000000000000
       Margins.Top = 3.000000000000000000
-      Margins.Right = 20.000000000000000000
+      Margins.Right = 40.000000000000000000
       Margins.Bottom = 3.000000000000000000
-      Position.X = 389.000000000000000000
+      Position.X = 634.000000000000000000
       Position.Y = 3.000000000000000000
       Size.Width = 30.000000000000000000
       Size.Height = 30.000000000000000000
@@ -218,7 +197,7 @@ object fMain: TfMain
       Margins.Top = 3.000000000000000000
       Margins.Right = 20.000000000000000000
       Margins.Bottom = 3.000000000000000000
-      Position.X = 548.000000000000000000
+      Position.X = 402.000000000000000000
       Position.Y = 3.000000000000000000
       Size.Width = 30.000000000000000000
       Size.Height = 30.000000000000000000
@@ -236,7 +215,7 @@ object fMain: TfMain
       Margins.Top = 3.000000000000000000
       Margins.Right = 20.000000000000000000
       Margins.Bottom = 3.000000000000000000
-      Position.X = 601.000000000000000000
+      Position.X = 455.000000000000000000
       Position.Y = 3.000000000000000000
       Size.Width = 30.000000000000000000
       Size.Height = 30.000000000000000000
@@ -245,6 +224,58 @@ object fMain: TfMain
       TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
       TextSettings.Trimming = None
       OnClick = sbMoveClick
+    end
+    object sbShape: TSpeedButton
+      StaysPressed = True
+      Align = Right
+      StyledSettings = [Style, FontColor]
+      Margins.Left = 3.000000000000000000
+      Margins.Top = 3.000000000000000000
+      Margins.Right = 20.000000000000000000
+      Margins.Bottom = 3.000000000000000000
+      Position.X = 349.000000000000000000
+      Position.Y = 3.000000000000000000
+      Size.Width = 30.000000000000000000
+      Size.Height = 30.000000000000000000
+      Size.PlatformDefault = False
+      Text = #63007
+      TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+      TextSettings.Trimming = None
+      OnClick = sbShapeClick
+    end
+    object ccbColour: TComboColorBox
+      Align = Right
+      Color = claRed
+      Hint = 'Annotation colour'
+      Margins.Top = 3.000000000000000000
+      Margins.Right = 40.000000000000000000
+      Margins.Bottom = 3.000000000000000000
+      Position.X = 193.000000000000000000
+      Position.Y = 3.000000000000000000
+      Size.Width = 60.000000000000000000
+      Size.Height = 30.000000000000000000
+      Size.PlatformDefault = False
+      TabOrder = 10
+      UseAlpha = False
+      OnChange = ComboColorBoxChange
+    end
+    object cbOpacity: TComboBox
+      Align = Right
+      Hint = 'Annotation opacity'
+      Items.Strings = (
+        '100%'
+        '50%'
+        '25%')
+      Margins.Top = 3.000000000000000000
+      Margins.Right = 20.000000000000000000
+      Margins.Bottom = 3.000000000000000000
+      Position.X = 113.000000000000000000
+      Position.Y = 3.000000000000000000
+      Size.Width = 60.000000000000000000
+      Size.Height = 30.000000000000000000
+      Size.PlatformDefault = False
+      TabOrder = 11
+      OnChange = cbOpacityChange
     end
   end
   object bAnnotate: TButton

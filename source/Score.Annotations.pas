@@ -69,19 +69,43 @@ type
     property Y: Single read FY write FY;
   end;
 
+  TAnnotationShape = class
+  private
+    FId: string;
+    FColor: TAlphaColor;
+    FX1: Single;
+    FY1: Single;
+    FX2: Single;
+    FY2: Single;
+  public
+    constructor Create;
+    function Clone: TAnnotationShape;
+    function Bounds: TRectF;
+    procedure OffsetBy(const ADX, ADY: Single);
+    property Id: string read FId write FId;
+    property Color: TAlphaColor read FColor write FColor;
+    property X1: Single read FX1 write FX1;
+    property Y1: Single read FY1 write FY1;
+    property X2: Single read FX2 write FX2;
+    property Y2: Single read FY2 write FY2;
+  end;
+
   TAnnotationPage = class
   private
     FStrokes: TObjectList<TAnnotationStroke>;
     FTexts: TObjectList<TAnnotationText>;
+    FShapes: TObjectList<TAnnotationShape>;
   public
     constructor Create;
     destructor Destroy; override;
     property Strokes: TObjectList<TAnnotationStroke> read FStrokes;
     property Texts: TObjectList<TAnnotationText> read FTexts;
+    property Shapes: TObjectList<TAnnotationShape> read FShapes;
   end;
 
   TAnnotationEditKind = (aekAddStroke, aekDeleteStroke, aekAddText,
-    aekDeleteText, aekClearPage, aekMoveStroke, aekMoveText);
+    aekDeleteText, aekAddShape, aekDeleteShape, aekClearPage,
+    aekMoveStroke, aekMoveText, aekMoveShape);
 
   TAnnotationEdit = class
   private
@@ -91,6 +115,8 @@ type
     FStrokes: TObjectList<TAnnotationStroke>;
     FText: TAnnotationText;
     FTexts: TObjectList<TAnnotationText>;
+    FShape: TAnnotationShape;
+    FShapes: TObjectList<TAnnotationShape>;
     FDX: Single;
     FDY: Single;
   public
@@ -98,12 +124,17 @@ type
     constructor CreateDelete(APageIndex: Integer; AStroke: TAnnotationStroke);
     constructor CreateAddText(APageIndex: Integer; AText: TAnnotationText);
     constructor CreateDeleteText(APageIndex: Integer; AText: TAnnotationText);
+    constructor CreateAddShape(APageIndex: Integer; AShape: TAnnotationShape);
+    constructor CreateDeleteShape(APageIndex: Integer; AShape: TAnnotationShape);
     constructor CreateClear(APageIndex: Integer;
       AStrokes: TObjectList<TAnnotationStroke>;
-      ATexts: TObjectList<TAnnotationText>);
+      ATexts: TObjectList<TAnnotationText>;
+      AShapes: TObjectList<TAnnotationShape>);
     constructor CreateMoveStroke(APageIndex: Integer; AStroke: TAnnotationStroke;
       ADX, ADY: Single);
     constructor CreateMoveText(APageIndex: Integer; AText: TAnnotationText;
+      ADX, ADY: Single);
+    constructor CreateMoveShape(APageIndex: Integer; AShape: TAnnotationShape;
       ADX, ADY: Single);
     destructor Destroy; override;
     property Kind: TAnnotationEditKind read FKind;
@@ -112,6 +143,8 @@ type
     property Strokes: TObjectList<TAnnotationStroke> read FStrokes;
     property TextItem: TAnnotationText read FText;
     property Texts: TObjectList<TAnnotationText> read FTexts;
+    property Shape: TAnnotationShape read FShape;
+    property Shapes: TObjectList<TAnnotationShape> read FShapes;
     property DX: Single read FDX;
     property DY: Single read FDY;
   end;
@@ -175,6 +208,18 @@ type
       ADX, ADY: Single);
     procedure MoveText(APageIndex: Integer; AText: TAnnotationText;
       ADX, ADY: Single);
+    function AddShape(APageIndex: Integer;
+      AShape: TAnnotationShape): TAnnotationShape;
+    procedure DeleteShape(APageIndex: Integer; AShape: TAnnotationShape);
+    function FindShapeById(APageIndex: Integer;
+      const AShapeId: string): TAnnotationShape;
+    function FindShapeNear(APageIndex: Integer; const AX, AY,
+      AHitRadius: Single): TAnnotationShape;
+    procedure AddShapeCopy(APageIndex: Integer; AShape: TAnnotationShape);
+    procedure RemoveShapeById(APageIndex: Integer; const AShapeId: string);
+    procedure MoveShape(APageIndex: Integer; AShape: TAnnotationShape;
+      ADX, ADY: Single);
+    procedure RecordShapeAdded(APageIndex: Integer; AShape: TAnnotationShape);
     function CanUndo: Boolean;
     function CanRedo: Boolean;
     procedure Undo;
@@ -200,11 +245,8 @@ procedure SaveScoreAnnotations(AScoreId: Int64;
 implementation
 
 uses
-  System.JSON,
-  System.IOUtils,
-  System.StrUtils,
-  System.Hash,
-  System.Math,
+  System.JSON, System.IOUtils, System.StrUtils, System.Hash, System.Math,
+  FireDAC.Stan.Param,
   Data,
   Configuration,
   Hash_Ops;
@@ -228,7 +270,14 @@ var
 
 begin
   rec.Color := AColor;
-  Result := Format('#%.2x%.2x%.2x', [rec.R, rec.G, rec.B]);
+  if rec.A = $FF then
+  begin
+    Result := Format('#%.2x%.2x%.2x', [rec.R, rec.G, rec.B]);
+  end // if
+  else
+  begin
+    Result := Format('#%.2x%.2x%.2x%.2x', [rec.R, rec.G, rec.B, rec.A]);
+  end; // else
 end; // ColorToHtml
 
 //***************************************************************************
@@ -246,7 +295,8 @@ function HtmlToColor(const AHtml: string;
   ADefault: TAlphaColor = TAlphaColors.Red): TAlphaColor;
 var
   s: string;
-  r, g, b: Integer;
+  r, g, b, a: Integer;
+  rec: TAlphaColorRec;
 
 begin
   Result := ADefault;
@@ -261,7 +311,7 @@ begin
     s := s[1] + s[1] + s[2] + s[2] + s[3] + s[3];
   end; // if
 
-  if Length(s) <> 6 then
+  if (Length(s) <> 6) and (Length(s) <> 8) then
   begin
     Exit;
   end; // if
@@ -279,7 +329,20 @@ begin
     Exit;
   end; // if
 
-  Result := TAlphaColorF.Create(r / 255, g / 255, b / 255, 1).ToAlphaColor;
+  a := $FF;
+  if Length(s) = 8 then
+  begin
+    if not TryStrToInt('$' + Copy(s, 7, 2), a) then
+    begin
+      Exit;
+    end; // if
+  end; // if
+
+  rec.R := r;
+  rec.G := g;
+  rec.B := b;
+  rec.A := a;
+  Result := rec.Color;
 end; // HtmlToColor
 
 //***************************************************************************
@@ -521,17 +584,74 @@ begin
   FY := FY + ADY;
 end; // OffsetBy
 
+{ TAnnotationShape }
+
+constructor TAnnotationShape.Create;
+begin
+  inherited Create;
+  FId := NewStrokeId;
+  FColor := TAlphaColors.Red;
+  FX1 := 0;
+  FY1 := 0;
+  FX2 := 0;
+  FY2 := 0;
+end; // Create
+
+function TAnnotationShape.Clone: TAnnotationShape;
+begin
+  Result := TAnnotationShape.Create;
+  Result.Id := FId;
+  Result.Color := FColor;
+  Result.X1 := FX1;
+  Result.Y1 := FY1;
+  Result.X2 := FX2;
+  Result.Y2 := FY2;
+end; // Clone
+
+//***************************************************************************
+//
+// OPERATION : Return the normalised axis-aligned bounds of the shape.
+//
+// I/P       : None
+//
+// O/P       : TRectF - Bounding rectangle in page space.
+//
+//***************************************************************************
+function TAnnotationShape.Bounds: TRectF;
+begin
+  Result := RectF(Min(FX1, FX2), Min(FY1, FY2), Max(FX1, FX2), Max(FY1, FY2));
+end; // Bounds
+
+//***************************************************************************
+//
+// OPERATION : Translate both shape corners by a page-space delta.
+//
+// I/P       : ADX, ADY : Single - Normalised page offsets.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TAnnotationShape.OffsetBy(const ADX, ADY: Single);
+begin
+  FX1 := FX1 + ADX;
+  FY1 := FY1 + ADY;
+  FX2 := FX2 + ADX;
+  FY2 := FY2 + ADY;
+end; // OffsetBy
+
 constructor TAnnotationPage.Create;
 begin
   inherited Create;
   FStrokes := TObjectList<TAnnotationStroke>.Create(True);
   FTexts := TObjectList<TAnnotationText>.Create(True);
+  FShapes := TObjectList<TAnnotationShape>.Create(True);
 end; // Create
 
 destructor TAnnotationPage.Destroy;
 begin
   FreeAndNil(FStrokes);
   FreeAndNil(FTexts);
+  FreeAndNil(FShapes);
   inherited;
 end; // Destroy
 
@@ -663,8 +783,10 @@ var
   page: TAnnotationPage;
   copies: TObjectList<TAnnotationStroke>;
   textCopies: TObjectList<TAnnotationText>;
+  shapeCopies: TObjectList<TAnnotationShape>;
   stroke: TAnnotationStroke;
   textItem: TAnnotationText;
+  shapeItem: TAnnotationShape;
   edit: TAnnotationEdit;
 
 begin
@@ -674,7 +796,8 @@ begin
     Exit;
   end; // if
 
-  if (page.Strokes.Count = 0) and (page.Texts.Count = 0) then
+  if (page.Strokes.Count = 0) and (page.Texts.Count = 0) and
+     (page.Shapes.Count = 0) then
   begin
     Exit;
   end; // if
@@ -691,12 +814,19 @@ begin
     begin
       textCopies.Add(textItem.Clone);
     end; // for
-    edit := TAnnotationEdit.CreateClear(APageIndex, copies, textCopies);
+    shapeCopies := TObjectList<TAnnotationShape>.Create(True);
+    for shapeItem in page.Shapes do
+    begin
+      shapeCopies.Add(shapeItem.Clone);
+    end; // for
+    edit := TAnnotationEdit.CreateClear(APageIndex, copies, textCopies,
+      shapeCopies);
     RecordEdit(edit);
   end; // if
 
   page.Strokes.Clear;
   page.Texts.Clear;
+  page.Shapes.Clear;
   FDirty := True;
   DoChanged;
 end; // ClearPage
@@ -1016,6 +1146,196 @@ begin
   DoChanged;
 end; // MoveText
 
+//***************************************************************************
+//
+// OPERATION : Add a shape to a page and record undo history.
+//
+// I/P       : APageIndex : Integer - Target page.
+//
+//             AShape : TAnnotationShape - Shape to own.
+//
+// O/P       : TAnnotationShape - The added shape, or nil.
+//
+//***************************************************************************
+function TScoreAnnotations.AddShape(APageIndex: Integer;
+  AShape: TAnnotationShape): TAnnotationShape;
+begin
+  Result := nil;
+  if AShape = nil then
+  begin
+    Exit;
+  end; // if
+
+  EnsurePage(APageIndex).Shapes.Add(AShape);
+  Result := AShape;
+  FDirty := True;
+  if not FSuspendHistory then
+  begin
+    RecordEdit(TAnnotationEdit.CreateAddShape(APageIndex, AShape));
+  end; // if
+  DoChanged;
+end; // AddShape
+
+procedure TScoreAnnotations.DeleteShape(APageIndex: Integer;
+  AShape: TAnnotationShape);
+var
+  page: TAnnotationPage;
+
+begin
+  page := GetPage(APageIndex, False);
+  if (page = nil) or (AShape = nil) then
+  begin
+    Exit;
+  end; // if
+
+  if not FSuspendHistory then
+  begin
+    RecordEdit(TAnnotationEdit.CreateDeleteShape(APageIndex, AShape));
+  end; // if
+
+  page.Shapes.Remove(AShape);
+  FDirty := True;
+  DoChanged;
+end; // DeleteShape
+
+function TScoreAnnotations.FindShapeById(APageIndex: Integer;
+  const AShapeId: string): TAnnotationShape;
+var
+  page: TAnnotationPage;
+  shapeItem: TAnnotationShape;
+
+begin
+  Result := nil;
+  page := GetPage(APageIndex, False);
+  if page = nil then
+  begin
+    Exit;
+  end; // if
+
+  for shapeItem in page.Shapes do
+  begin
+    if shapeItem.Id = AShapeId then
+    begin
+      Result := shapeItem;
+      Exit;
+    end; // if
+  end; // for
+end; // FindShapeById
+
+function TScoreAnnotations.FindShapeNear(APageIndex: Integer; const AX, AY,
+  AHitRadius: Single): TAnnotationShape;
+var
+  page: TAnnotationPage;
+  shapeItem: TAnnotationShape;
+  bounds: TRectF;
+  i: Integer;
+
+begin
+  Result := nil;
+  page := GetPage(APageIndex, False);
+  if page = nil then
+  begin
+    Exit;
+  end; // if
+
+  for i := page.Shapes.Count - 1 downto 0 do
+  begin
+    shapeItem := page.Shapes[i];
+    bounds := shapeItem.Bounds;
+    bounds.Inflate(AHitRadius, AHitRadius);
+    if bounds.Contains(TPointF.Create(AX, AY)) then
+    begin
+      Result := shapeItem;
+      Exit;
+    end; // if
+  end; // for
+end; // FindShapeNear
+
+procedure TScoreAnnotations.AddShapeCopy(APageIndex: Integer;
+  AShape: TAnnotationShape);
+begin
+  if AShape = nil then
+  begin
+    Exit;
+  end; // if
+  EnsurePage(APageIndex).Shapes.Add(AShape.Clone);
+end; // AddShapeCopy
+
+procedure TScoreAnnotations.RemoveShapeById(APageIndex: Integer;
+  const AShapeId: string);
+var
+  shapeItem: TAnnotationShape;
+  page: TAnnotationPage;
+
+begin
+  shapeItem := FindShapeById(APageIndex, AShapeId);
+  page := GetPage(APageIndex, False);
+  if (page = nil) or (shapeItem = nil) then
+  begin
+    Exit;
+  end; // if
+  page.Shapes.Remove(shapeItem);
+end; // RemoveShapeById
+
+procedure TScoreAnnotations.MoveShape(APageIndex: Integer;
+  AShape: TAnnotationShape; ADX, ADY: Single);
+var
+  bounds: TRectF;
+  dx: Single;
+  dy: Single;
+
+begin
+  if (AShape = nil) or ((ADX = 0) and (ADY = 0)) then
+  begin
+    Exit;
+  end; // if
+
+  dx := ADX;
+  dy := ADY;
+  bounds := AShape.Bounds;
+  if bounds.Left + dx < 0 then
+  begin
+    dx := -bounds.Left;
+  end; // if
+  if bounds.Right + dx > 1 then
+  begin
+    dx := 1 - bounds.Right;
+  end; // if
+  if bounds.Top + dy < 0 then
+  begin
+    dy := -bounds.Top;
+  end; // if
+  if bounds.Bottom + dy > 1 then
+  begin
+    dy := 1 - bounds.Bottom;
+  end; // if
+
+  if (dx = 0) and (dy = 0) then
+  begin
+    Exit;
+  end; // if
+
+  AShape.OffsetBy(dx, dy);
+  FDirty := True;
+  if not FSuspendHistory then
+  begin
+    RecordEdit(TAnnotationEdit.CreateMoveShape(APageIndex, AShape, dx, dy));
+  end; // if
+  DoChanged;
+end; // MoveShape
+
+procedure TScoreAnnotations.RecordShapeAdded(APageIndex: Integer;
+  AShape: TAnnotationShape);
+begin
+  if (AShape = nil) or FSuspendHistory then
+  begin
+    Exit;
+  end; // if
+  RecordEdit(TAnnotationEdit.CreateAddShape(APageIndex, AShape));
+  DoChanged;
+end; // RecordShapeAdded
+
+
 function TScoreAnnotations.FindTextNear(APageIndex: Integer; const AX, AY,
   AHitRadius: Single): TAnnotationText;
 var
@@ -1111,6 +1431,7 @@ var
   edit: TAnnotationEdit;
   stroke: TAnnotationStroke;
   textItem: TAnnotationText;
+  shapeItem: TAnnotationShape;
 
 begin
   if not CanUndo then
@@ -1138,6 +1459,14 @@ begin
         begin
           AddTextCopy(edit.PageIndex, edit.TextItem);
         end; // aekDeleteText
+      aekAddShape:
+        begin
+          RemoveShapeById(edit.PageIndex, edit.Shape.Id);
+        end; // aekAddShape
+      aekDeleteShape:
+        begin
+          AddShapeCopy(edit.PageIndex, edit.Shape);
+        end; // aekDeleteShape
       aekClearPage:
         begin
           if edit.Strokes <> nil then
@@ -1152,6 +1481,13 @@ begin
             for textItem in edit.Texts do
             begin
               AddTextCopy(edit.PageIndex, textItem);
+            end; // for
+          end; // if
+          if edit.Shapes <> nil then
+          begin
+            for shapeItem in edit.Shapes do
+            begin
+              AddShapeCopy(edit.PageIndex, shapeItem);
             end; // for
           end; // if
         end; // aekClearPage
@@ -1171,6 +1507,14 @@ begin
             textItem.OffsetBy(-edit.DX, -edit.DY);
           end; // if
         end; // aekMoveText
+      aekMoveShape:
+        begin
+          shapeItem := FindShapeById(edit.PageIndex, edit.Shape.Id);
+          if shapeItem <> nil then
+          begin
+            shapeItem.OffsetBy(-edit.DX, -edit.DY);
+          end; // if
+        end; // aekMoveShape
     end; // case
     FHistory.PushRedo(edit);
     FDirty := True;
@@ -1192,9 +1536,9 @@ end; // Undo
 procedure TScoreAnnotations.Redo;
 var
   edit: TAnnotationEdit;
-
   stroke: TAnnotationStroke;
   textItem: TAnnotationText;
+  shapeItem: TAnnotationShape;
 
 begin
   if not CanRedo then
@@ -1222,6 +1566,14 @@ begin
         begin
           RemoveTextById(edit.PageIndex, edit.TextItem.Id);
         end; // aekDeleteText
+      aekAddShape:
+        begin
+          AddShapeCopy(edit.PageIndex, edit.Shape);
+        end; // aekAddShape
+      aekDeleteShape:
+        begin
+          RemoveShapeById(edit.PageIndex, edit.Shape.Id);
+        end; // aekDeleteShape
       aekClearPage:
         begin
           ClearPage(edit.PageIndex);
@@ -1242,6 +1594,14 @@ begin
             textItem.OffsetBy(edit.DX, edit.DY);
           end; // if
         end; // aekMoveText
+      aekMoveShape:
+        begin
+          shapeItem := FindShapeById(edit.PageIndex, edit.Shape.Id);
+          if shapeItem <> nil then
+          begin
+            shapeItem.OffsetBy(edit.DX, edit.DY);
+          end; // if
+        end; // aekMoveShape
     end; // case
     FHistory.PushUndo(edit);
     FDirty := True;
@@ -1263,6 +1623,8 @@ begin
   FStrokes := nil;
   FText := nil;
   FTexts := nil;
+  FShape := nil;
+  FShapes := nil;
   FDX := 0;
   FDY := 0;
 end; // CreateAdd
@@ -1277,6 +1639,8 @@ begin
   FStrokes := nil;
   FText := nil;
   FTexts := nil;
+  FShape := nil;
+  FShapes := nil;
   FDX := 0;
   FDY := 0;
 end; // CreateDelete
@@ -1291,6 +1655,8 @@ begin
   FStrokes := nil;
   FText := AText.Clone;
   FTexts := nil;
+  FShape := nil;
+  FShapes := nil;
   FDX := 0;
   FDY := 0;
 end; // CreateAddText
@@ -1305,13 +1671,16 @@ begin
   FStrokes := nil;
   FText := AText.Clone;
   FTexts := nil;
+  FShape := nil;
+  FShapes := nil;
   FDX := 0;
   FDY := 0;
 end; // CreateDeleteText
 
 constructor TAnnotationEdit.CreateClear(APageIndex: Integer;
   AStrokes: TObjectList<TAnnotationStroke>;
-  ATexts: TObjectList<TAnnotationText>);
+  ATexts: TObjectList<TAnnotationText>;
+  AShapes: TObjectList<TAnnotationShape>);
 begin
   inherited Create;
   FKind := aekClearPage;
@@ -1320,6 +1689,8 @@ begin
   FStrokes := AStrokes;
   FText := nil;
   FTexts := ATexts;
+  FShape := nil;
+  FShapes := AShapes;
   FDX := 0;
   FDY := 0;
 end; // CreateClear
@@ -1334,6 +1705,8 @@ begin
   FStrokes := nil;
   FText := nil;
   FTexts := nil;
+  FShape := nil;
+  FShapes := nil;
   FDX := ADX;
   FDY := ADY;
 end; // CreateMoveStroke
@@ -1348,9 +1721,60 @@ begin
   FStrokes := nil;
   FText := AText.Clone;
   FTexts := nil;
+  FShape := nil;
+  FShapes := nil;
   FDX := ADX;
   FDY := ADY;
 end; // CreateMoveText
+
+constructor TAnnotationEdit.CreateAddShape(APageIndex: Integer;
+  AShape: TAnnotationShape);
+begin
+  inherited Create;
+  FKind := aekAddShape;
+  FPageIndex := APageIndex;
+  FStroke := nil;
+  FStrokes := nil;
+  FText := nil;
+  FTexts := nil;
+  FShape := AShape.Clone;
+  FShapes := nil;
+  FDX := 0;
+  FDY := 0;
+end; // CreateAddShape
+
+constructor TAnnotationEdit.CreateDeleteShape(APageIndex: Integer;
+  AShape: TAnnotationShape);
+begin
+  inherited Create;
+  FKind := aekDeleteShape;
+  FPageIndex := APageIndex;
+  FStroke := nil;
+  FStrokes := nil;
+  FText := nil;
+  FTexts := nil;
+  FShape := AShape.Clone;
+  FShapes := nil;
+  FDX := 0;
+  FDY := 0;
+end; // CreateDeleteShape
+
+constructor TAnnotationEdit.CreateMoveShape(APageIndex: Integer;
+  AShape: TAnnotationShape; ADX, ADY: Single);
+begin
+  inherited Create;
+  FKind := aekMoveShape;
+  FPageIndex := APageIndex;
+  FStroke := nil;
+  FStrokes := nil;
+  FText := nil;
+  FTexts := nil;
+  FShape := AShape.Clone;
+  FShapes := nil;
+  FDX := ADX;
+  FDY := ADY;
+end; // CreateMoveShape
+
 
 destructor TAnnotationEdit.Destroy;
 begin
@@ -1358,6 +1782,8 @@ begin
   FreeAndNil(FStrokes);
   FreeAndNil(FText);
   FreeAndNil(FTexts);
+  FreeAndNil(FShape);
+  FreeAndNil(FShapes);
   inherited;
 end; // Destroy
 
@@ -1462,15 +1888,19 @@ var
   pageObj: TJSONObject;
   strokesArr: TJSONArray;
   textsArr: TJSONArray;
+  shapesArr: TJSONArray;
   strokeVal: TJSONValue;
   textVal: TJSONValue;
+  shapeVal: TJSONValue;
   strokeObj: TJSONObject;
   textObj: TJSONObject;
+  shapeObj: TJSONObject;
   pointsArr: TJSONArray;
   pointVal: TJSONValue;
   pointArr: TJSONArray;
   stroke: TAnnotationStroke;
   textItem: TAnnotationText;
+  shapeItem: TAnnotationShape;
   page: TAnnotationPage;
   i, j: Integer;
 
@@ -1592,6 +2022,38 @@ begin
           end; // else
         end; // for
       end; // if
+
+      shapesArr := pageObj.Values['shapes'] as TJSONArray;
+      if shapesArr <> nil then
+      begin
+        for i := 0 to shapesArr.Count - 1 do
+        begin
+          shapeVal := shapesArr.Items[i];
+          if not (shapeVal is TJSONObject) then
+          begin
+            Continue;
+          end; // if
+
+          shapeObj := TJSONObject(shapeVal);
+          shapeItem := TAnnotationShape.Create;
+          shapeItem.Id := shapeObj.GetValue<string>('id', NewStrokeId);
+          shapeItem.Color := HtmlToColor(
+            shapeObj.GetValue<string>('color', '#C00000'));
+          shapeItem.X1 := shapeObj.GetValue<Single>('x1', 0);
+          shapeItem.Y1 := shapeObj.GetValue<Single>('y1', 0);
+          shapeItem.X2 := shapeObj.GetValue<Single>('x2', 0);
+          shapeItem.Y2 := shapeObj.GetValue<Single>('y2', 0);
+          if (Abs(shapeItem.X2 - shapeItem.X1) > 0.0005) or
+             (Abs(shapeItem.Y2 - shapeItem.Y1) > 0.0005) then
+          begin
+            page.Shapes.Add(shapeItem)
+          end // if
+          else
+          begin
+            shapeItem.Free;
+          end; // else
+        end; // for
+      end; // if
     end; // for
   finally
     root.Free;
@@ -1607,14 +2069,17 @@ var
   pageObj: TJSONObject;
   strokesArr: TJSONArray;
   textsArr: TJSONArray;
+  shapesArr: TJSONArray;
   strokeObj: TJSONObject;
   textObj: TJSONObject;
+  shapeObj: TJSONObject;
   pointsArr: TJSONArray;
   pointArr: TJSONArray;
   pageIndex: Integer;
   page: TAnnotationPage;
   stroke: TAnnotationStroke;
   textItem: TAnnotationText;
+  shapeItem: TAnnotationShape;
   pt: TAnnotationPoint;
   i: Integer;
 
@@ -1629,7 +2094,8 @@ begin
     begin
       page := FPages[pageIndex];
       if (page = nil) or
-         ((page.Strokes.Count = 0) and (page.Texts.Count = 0)) then
+         ((page.Strokes.Count = 0) and (page.Texts.Count = 0) and
+          (page.Shapes.Count = 0)) then
       begin
         Continue;
       end; // if
@@ -1673,6 +2139,21 @@ begin
         textObj.AddPair('x', TJSONNumber.Create(textItem.X));
         textObj.AddPair('y', TJSONNumber.Create(textItem.Y));
         textsArr.AddElement(textObj);
+      end; // for
+
+      shapesArr := TJSONArray.Create;
+      pageObj.AddPair('shapes', shapesArr);
+      for shapeItem in page.Shapes do
+      begin
+        shapeObj := TJSONObject.Create;
+        shapeObj.AddPair('id', shapeItem.Id);
+        shapeObj.AddPair('kind', 'filledRect');
+        shapeObj.AddPair('color', ColorToHtml(shapeItem.Color));
+        shapeObj.AddPair('x1', TJSONNumber.Create(shapeItem.X1));
+        shapeObj.AddPair('y1', TJSONNumber.Create(shapeItem.Y1));
+        shapeObj.AddPair('x2', TJSONNumber.Create(shapeItem.X2));
+        shapeObj.AddPair('y2', TJSONNumber.Create(shapeItem.Y2));
+        shapesArr.AddElement(shapeObj);
       end; // for
 
       pagesObj.AddPair(IntToStr(pageIndex), pageObj);

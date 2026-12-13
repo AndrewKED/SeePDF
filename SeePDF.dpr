@@ -34,10 +34,11 @@ uses
   Footswitch.Serial in 'source\Footswitch.Serial.pas',
   ManagePDFs.Form in 'source\ManagePDFs.Form.pas' {fManagePDFs},
   PlayAudio.Form in 'source\PlayAudio.Form.pas' {fPlayAudio},
-  Character_Ops in '..\..\DUnits12\Character_Ops.pas',
   Score.Annotations in 'source\Score.Annotations.pas',
   Pdf.Markup.Overlay in 'source\Pdf.Markup.Overlay.pas',
-  TextAnnotation.Form in 'source\TextAnnotation.Form.pas' {fTextAnnotation};
+  TextAnnotation.Form in 'source\TextAnnotation.Form.pas' {fTextAnnotation},
+  PDFFilter.Form in 'source\PDFFilter.Form.pas' {fPDFFilter},
+  Character_Ops in '..\..\DUnits12\Character_Ops.pas';
 
 {$R *.res}
 var
@@ -70,6 +71,7 @@ visible.
     Application.CreateForm(TfMain, fMain);
   Application.CreateForm(TDataModule1, DataModule1);
   Application.CreateForm(TfTextAnnotation, fTextAnnotation);
+  Application.CreateForm(TfPDFFilter, fPDFFilter);
   Application.Run;
   end // if
   else

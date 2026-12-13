@@ -1,9 +1,11 @@
 object fTextAnnotation: TfTextAnnotation
   Left = 0
   Top = 0
+  BorderStyle = None
   Caption = 'Form1'
-  ClientHeight = 276
-  ClientWidth = 640
+  ClientHeight = 150
+  ClientWidth = 472
+  Position = ScreenCenter
   FormFactor.Width = 320
   FormFactor.Height = 480
   FormFactor.Devices = [Desktop]
@@ -11,61 +13,70 @@ object fTextAnnotation: TfTextAnnotation
   DesignerMasterStyle = 0
   object Panel1: TPanel
     Align = Right
-    Position.X = 490.000000000000000000
-    Size.Width = 150.000000000000000000
-    Size.Height = 276.000000000000000000
+    Position.X = 392.000000000000000000
+    Size.Width = 80.000000000000000000
+    Size.Height = 150.000000000000000000
     Size.PlatformDefault = False
     TabOrder = 0
     object bDone: TButton
-      Align = Center
+      Align = Top
       StyledSettings = [Style, FontColor]
       ModalResult = 1
-      Size.Width = 40.000000000000000000
-      Size.Height = 40.000000000000000000
+      Margins.Left = 10.000000000000000000
+      Margins.Top = 10.000000000000000000
+      Margins.Right = 10.000000000000000000
+      Margins.Bottom = 10.000000000000000000
+      Position.X = 10.000000000000000000
+      Position.Y = 10.000000000000000000
+      Size.Width = 60.000000000000000000
+      Size.Height = 60.000000000000000000
       Size.PlatformDefault = False
       TabOrder = 1
       Text = #61452
       TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
-      TextSettings.Font.Size = 18.000000000000000000
+      TextSettings.Font.Size = 30.000000000000000000
       TextSettings.Trimming = None
       OnClick = bDoneClick
     end
     object bCancel: TButton
+      Align = Client
+      Cancel = True
       StyledSettings = [Style, FontColor]
       ModalResult = 2
-      Position.X = 55.000000000000000000
-      Position.Y = 183.000000000000000000
-      Size.Width = 40.000000000000000000
-      Size.Height = 40.000000000000000000
+      Margins.Left = 10.000000000000000000
+      Margins.Right = 10.000000000000000000
+      Margins.Bottom = 10.000000000000000000
+      Size.Width = 60.000000000000000000
+      Size.Height = 60.000000000000000000
       Size.PlatformDefault = False
       TabOrder = 0
       Text = 'X'
       TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
-      TextSettings.Font.Size = 18.000000000000000000
+      TextSettings.Font.Size = 30.000000000000000000
       TextSettings.Trimming = None
       OnClick = bCancelClick
     end
   end
   object Panel2: TPanel
     Align = Client
-    Size.Width = 490.000000000000000000
-    Size.Height = 276.000000000000000000
+    Size.Width = 392.000000000000000000
+    Size.Height = 150.000000000000000000
     Size.PlatformDefault = False
     TabOrder = 1
     object memEntry: TMemo
       Touch.InteractiveGestures = [Pan, LongTap, DoubleTap]
       DataDetectorTypes = []
       Align = Client
-      Size.Width = 490.000000000000000000
-      Size.Height = 230.000000000000000000
+      Size.Width = 392.000000000000000000
+      Size.Height = 104.000000000000000000
       Size.PlatformDefault = False
       TabOrder = 0
-      Viewport.Width = 486.000000000000000000
-      Viewport.Height = 226.000000000000000000
+      Viewport.Width = 392.000000000000000000
+      Viewport.Height = 104.000000000000000000
     end
     object Panel4: TPanel
       Align = Top
-      Size.Width = 490.000000000000000000
+      Size.Width = 392.000000000000000000
       Size.Height = 46.000000000000000000
       Size.PlatformDefault = False
       TabOrder = 1

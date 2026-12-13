@@ -4,7 +4,7 @@ interface
 
 uses
   System.SysUtils, System.Types, System.UITypes, System.Classes, System.Variants,
-  FMX.Types, FMX.Controls, FMX.Forms, FMX.Graphics, FMX.Dialogs, FMX.StdCtrls,
+  FMX.Types, FMX.Controls, FMX.Forms, FMX.Graphics, FMX.Dialogs, FMX.DialogService.Sync, FMX.StdCtrls,
   FMX.Edit, FMX.Controls.Presentation, FMX.Layouts, System.Rtti, FMX.Grid.Style,
   FMX.Grid, FMX.ScrollBox, FMX.Memo.Types, FMX.Memo, FMX.ListBox;
 
@@ -913,13 +913,16 @@ begin
   begin
     if FileAlreadyListed(fileHash, filePath, existingTitle) then
     begin
-      if MessageDlg(
+      if TDialogServiceSync.MessageDialog(
            Format(
              'This audio is already in the list as "%s".%sAdd another entry for it?',
              [existingTitle, sLineBreak]),
            TMsgDlgType.mtWarning,
-           [TMsgDlgBtn.mbYes, TMsgDlgBtn.mbNo], 0) <> mrYes then
-        Exit;
+           [TMsgDlgBtn.mbYes, TMsgDlgBtn.mbNo],
+           TMsgDlgBtn.mbNo, 0) <> mrYes then
+        begin
+          Exit;
+        end; // if
     end; // if
   end; // if
 

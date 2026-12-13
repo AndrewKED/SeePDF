@@ -13,6 +13,7 @@ object fManagePDFs: TfManagePDFs
   FormFactor.Devices = [Desktop]
   OnActivate = FormActivate
   OnCreate = FormCreate
+  OnDestroy = FormDestroy
   OnResize = FormResize
   DesignerMasterStyle = 0
   object OpenDialog: TOpenDialog
@@ -22,12 +23,21 @@ object fManagePDFs: TfManagePDFs
     Left = 335
     Top = 30
   end
+  object lblListStatus: TLabel
+    Align = Top
+    StyledSettings = [Family, Style, FontColor]
+    Size.Width = 1054.000000000000000000
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    TextSettings.HorzAlign = Center
+    TabOrder = 0
+  end
   object sgFiles: TStringGrid
     Align = Client
     CanFocus = True
     ClipChildren = True
     Size.Width = 1054.000000000000000000
-    Size.Height = 235.000000000000000000
+    Size.Height = 211.000000000000000000
     Size.PlatformDefault = False
     TabOrder = 1
     Options = [ColLines, RowLines, RowSelect, AlwaysShowSelection, Tabs, Header, HeaderClick, AutoDisplacement]
@@ -36,7 +46,7 @@ object fManagePDFs: TfManagePDFs
     OnCellClick = sgFilesCellClick
     OnCellDblClick = sgFilesCellDblClick
     Viewport.Width = 1034.000000000000000000
-    Viewport.Height = 210.000000000000000000
+    Viewport.Height = 186.000000000000000000
     object scTitle: TStringColumn
       HorzAlign = Center
       Header = 'Name (ascending alphabetically)'
@@ -46,6 +56,15 @@ object fManagePDFs: TfManagePDFs
       HeaderSettings.TextSettings.WordWrap = False
       HeaderSettings.TextSettings.HorzAlign = Center
       ReadOnly = True
+    end
+    object scGenre: TStringColumn
+      HorzAlign = Center
+      Header = 'Genre'
+      HeaderSettings.StyledSettings = [Family, FontColor]
+      HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
+      HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
+      HeaderSettings.TextSettings.WordWrap = False
+      HeaderSettings.TextSettings.HorzAlign = Center
     end
     object scTimeSignature: TStringColumn
       HorzAlign = Center
@@ -228,6 +247,27 @@ object fManagePDFs: TfManagePDFs
         ParentShowHint = False
         ShowHint = True
         OnClick = bViewClick
+      end
+      object sbFilter: TSpeedButton
+        StaysPressed = True
+        Align = Left
+        StyledSettings = [Style, FontColor]
+        Hint = 'Filter PDF list'
+        Margins.Left = 10.000000000000000000
+        Margins.Top = 10.000000000000000000
+        Margins.Bottom = 10.000000000000000000
+        Position.X = 550.000000000000000000
+        Position.Y = 10.000000000000000000
+        Size.Width = 80.000000000000000000
+        Size.Height = 80.000000000000000000
+        Size.PlatformDefault = False
+        ParentShowHint = False
+        ShowHint = True
+        Text = #57725
+        TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+        TextSettings.Font.Size = 30.000000000000000000
+        TextSettings.Trimming = None
+        OnClick = sbFilterClick
       end
     end
     object pEdit: TPanel

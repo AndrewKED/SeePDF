@@ -18,6 +18,7 @@ uses
   FMX.Controls,
   FMX.Forms,
   FMX.Dialogs,
+  FMX.DialogService.Sync,
   FMX.Controls.Presentation,
   FMX.StdCtrls,
   FMX.Colors,
@@ -28,7 +29,7 @@ uses
   Score.Annotations,
   CPDrv,
   Footswitch.Serial,
-  FMX.Media;
+  FMX.Media, FMX.ListBox;
 
 type
   TfMain = class(TForm)
@@ -44,12 +45,14 @@ type
     bEraseAll: TButton;
     sbPen: TSpeedButton; sbErase: TSpeedButton;
     bAnnotate: TButton;
-    bSelectColour: TButton;
     ColorPicker1: TColorPicker;
     bUndo: TButton;
     bRedo: TButton;
     sbText: TSpeedButton;
     sbMove: TSpeedButton;
+    sbShape: TSpeedButton;
+    ccbColour: TComboColorBox;
+    cbOpacity: TComboBox;
     procedure FormCreate(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
     procedure bMenuClick(Sender: TObject);
@@ -61,10 +64,12 @@ type
     procedure bEraseAllClick(Sender: TObject);
     procedure bCloseToolsClick(Sender: TObject);
     procedure bAnnotateClick(Sender: TObject);
-    procedure bSelectColourClick(Sender: TObject);
     procedure bUndoClick(Sender: TObject);
     procedure bRedoClick(Sender: TObject);
     procedure sbMoveClick(Sender: TObject);
+    procedure sbShapeClick(Sender: TObject);
+    procedure ComboColorBoxChange(Sender: TObject);
+    procedure cbOpacityChange(Sender: TObject);
   private
     annotating : Boolean;
     FPdfViewer: TPdfViewer;
@@ -74,7 +79,6 @@ type
     FAnnotations: TScoreAnnotations;
     FMarkupOverlay: TPdfMarkupOverlay;
     FScoreId: Int64;
-    FComboColorBox: TComboColorBox;
     FColourPopup: TPopup;
     FLastColourClickTick: UInt64;
     procedure SetAnnotating;
@@ -88,8 +92,9 @@ type
     procedure UpdateUndoRedoButtons;
     procedure AnnotationsChanged(Sender: TObject);
     procedure ApplyAnnotationColour(AColor: TAlphaColor);
+    function CurrentOpacityAlpha: Byte;
     procedure SetupColourCombo;
-    procedure ComboColorBoxChange(Sender: TObject);
+    procedure SetupOpacityCombo;
     procedure AcceptAnnotationColourAndClose;
     procedure ColourPopupAcceptClick(Sender: TObject);
     procedure ColourQuadMouseUp(Sender: TObject; Button: TMouseButton;
@@ -165,12 +170,14 @@ begin
   sbErase.GroupName := 'MarkupTools';
   sbText.GroupName := 'MarkupTools';
   sbMove.GroupName := 'MarkupTools';
+  sbShape.GroupName := 'MarkupTools';
   sbText.IsPressed := False;
   sbMove.IsPressed := False;
+  sbShape.IsPressed := False;
   sbPen.IsPressed := True;
   sbErase.IsPressed := False;
-  bSelectColour.FontColor := TAlphaColors.Red;
   SetupColourCombo;
+  SetupOpacityCombo;
 
   annotating := FALSE;
   SetAnnotating;
@@ -209,12 +216,17 @@ begin
       begin
         FMarkupOverlay.Tool := pmtMove;
       end // else if
+      else if sbShape.IsPressed then
+      begin
+        FMarkupOverlay.Tool := pmtShape;
+      end // else if
       else
       begin
         sbPen.IsPressed := True;
         sbErase.IsPressed := False;
         sbText.IsPressed := False;
         sbMove.IsPressed := False;
+        sbShape.IsPressed := False;
         FMarkupOverlay.Tool := pmtPen;
       end; // else
     end // if
@@ -473,8 +485,11 @@ begin
     Exit;
   end; // if
 
-  if MessageDlg('Clear all annotations on this page?',
-    TMsgDlgType.mtConfirmation, [TMsgDlgBtn.mbYes, TMsgDlgBtn.mbNo], 0) <> mrYes then
+  if TDialogServiceSync.MessageDialog(
+       'Clear all annotations on this page?',
+       TMsgDlgType.mtConfirmation,
+       [TMsgDlgBtn.mbYes, TMsgDlgBtn.mbNo],
+       TMsgDlgBtn.mbNo, 0) <> mrYes then
   begin
     Exit;
   end; // if
@@ -552,14 +567,6 @@ end; // bRedoClick
 
 //***************************************************************************
 //
-// OPERATION : Apply a chosen colour to new pen strokes and the colour button.
-//
-// I/P       : AColor : TAlphaColor - Colour for subsequent strokes.
-//
-// O/P       : None
-//
-//***************************************************************************
-//
 // OPERATION : Apply a chosen colour to new pen strokes and the colour box.
 //
 // I/P       : AColor : TAlphaColor - Colour for subsequent strokes.
@@ -568,24 +575,63 @@ end; // bRedoClick
 //
 //***************************************************************************
 procedure TfMain.ApplyAnnotationColour(AColor: TAlphaColor);
+var
+  rgb: TAlphaColorRec;
+  pen: TAlphaColorRec;
+
 begin
+  rgb.Color := AColor;
+  rgb.A := $FF;
+
+  if (ccbColour <> nil) and (ccbColour.Color <> rgb.Color) then
+  begin
+    ccbColour.Color := rgb.Color;
+  end; // if
+
   if FMarkupOverlay <> nil then
   begin
-    FMarkupOverlay.PenColor := AColor;
+    pen.Color := rgb.Color;
+    pen.A := CurrentOpacityAlpha;
+    FMarkupOverlay.PenColor := pen.Color;
   end; // if
-
-  if (FComboColorBox <> nil) and (FComboColorBox.Color <> AColor) then
-  begin
-    FComboColorBox.Color := AColor;
-  end; // if
-
-  bSelectColour.FontColor := AColor;
 end; // ApplyAnnotationColour
 
 //***************************************************************************
 //
-// OPERATION : Place a compact TComboColorBox on the annotation toolbar for
-//             pen colour selection.
+// OPERATION : Map the opacity combo selection to an alpha byte.
+//
+// I/P       : None
+//
+// O/P       : Byte - 255 (100%), 128 (50%), or 64 (25%).
+//
+//***************************************************************************
+function TfMain.CurrentOpacityAlpha: Byte;
+begin
+  Result := $FF;
+  if cbOpacity = nil then
+  begin
+    Exit;
+  end; // if
+
+  case cbOpacity.ItemIndex of
+    1:
+      begin
+        Result := 128;
+      end; // 50%
+    2:
+      begin
+        Result := 64;
+      end; // 25%
+  else
+    begin
+      Result := $FF;
+    end; // else = 100%
+  end; // case
+end; // CurrentOpacityAlpha
+
+//***************************************************************************
+//
+// OPERATION : Finish wiring the design-time colour combo for pen colour.
 //
 // I/P       : None
 //
@@ -594,47 +640,90 @@ end; // ApplyAnnotationColour
 //***************************************************************************
 procedure TfMain.SetupColourCombo;
 begin
-  // Hue-strip picker is unused; keep the designer control hidden.
   if ColorPicker1 <> nil then
   begin
     ColorPicker1.Visible := False;
     ColorPicker1.HitTest := False;
   end; // if
 
-  // Colour is chosen from the combo box; hide the old icon button.
-  bSelectColour.Visible := False;
+  if ccbColour = nil then
+  begin
+    Exit;
+  end; // if
 
-  FComboColorBox := TComboColorBox.Create(Self);
-  FComboColorBox.Parent := tbAnnotations;
-  FComboColorBox.Align := TAlignLayout.Right;
-  FComboColorBox.Width := 72;
-  FComboColorBox.Margins.Rect := RectF(3, 3, 20, 3);
-  FComboColorBox.UseAlpha := False;
-  FComboColorBox.Color := TAlphaColors.Red;
-  FComboColorBox.OnChange := ComboColorBoxChange;
-  FComboColorBox.Hint := 'Annotation colour';
-  FComboColorBox.ShowHint := True;
+  ccbColour.UseAlpha := False;
+  ccbColour.Hint := 'Annotation colour';
+  ccbColour.ShowHint := True;
+  ccbColour.OnChange := ComboColorBoxChange;
+  if ccbColour.Color = TAlphaColors.Null then
+  begin
+    ccbColour.Color := TAlphaColors.Red;
+  end // if
+  else if ccbColour.Color = TAlphaColors.White then
+  begin
+    // Designer default was white; prefer the previous pen default.
+    ccbColour.Color := TAlphaColors.Red;
+  end; // else if
+
   WireColourComboCloseHandlers;
 end; // SetupColourCombo
 
 //***************************************************************************
 //
-// OPERATION : Find the combo dropdown colour swatch and close the popup when
-//             it is double-clicked.
+// OPERATION : Initialise the opacity combo for new pen / shape / text marks.
 //
 // I/P       : None
 //
 // O/P       : None
 //
 //***************************************************************************
+procedure TfMain.SetupOpacityCombo;
+begin
+  if cbOpacity = nil then
+  begin
+    Exit;
+  end; // if
+
+  cbOpacity.Hint := 'Annotation opacity';
+  cbOpacity.ShowHint := True;
+  if cbOpacity.Items.Count = 0 then
+  begin
+    cbOpacity.Items.Add('100%');
+    cbOpacity.Items.Add('50%');
+    cbOpacity.Items.Add('25%');
+  end; // if
+  if (cbOpacity.ItemIndex < 0) or
+     (cbOpacity.ItemIndex >= cbOpacity.Items.Count) then
+  begin
+    cbOpacity.ItemIndex := 0;
+  end; // if
+  cbOpacity.OnChange := cbOpacityChange;
+
+  if ccbColour <> nil then
+  begin
+    ApplyAnnotationColour(ccbColour.Color);
+  end; // if
+end; // SetupOpacityCombo
+
+//***************************************************************************
 //
-// OPERATION : Find the combo dropdown colour swatch / panel and close the
-//             popup when either is double-clicked.
+// OPERATION : Refresh pen colour alpha when the opacity preset changes.
 //
-// I/P       : None
+// I/P       : Sender : TObject - The opacity combo box.
 //
 // O/P       : None
 //
+//***************************************************************************
+procedure TfMain.cbOpacityChange(Sender: TObject);
+begin
+  if ccbColour = nil then
+  begin
+    Exit;
+  end; // if
+
+  ApplyAnnotationColour(ccbColour.Color);
+end; // cbOpacityChange
+
 //***************************************************************************
 //
 // OPERATION : Accept the current combo colour, switch to pen, and close the
@@ -647,15 +736,18 @@ end; // SetupColourCombo
 //***************************************************************************
 procedure TfMain.AcceptAnnotationColourAndClose;
 begin
-  if FComboColorBox = nil then
+  if ccbColour = nil then
   begin
     Exit;
   end; // if
 
-  ApplyAnnotationColour(FComboColorBox.Color);
+  ApplyAnnotationColour(ccbColour.Color);
 
   sbPen.IsPressed := True;
   sbErase.IsPressed := False;
+  sbText.IsPressed := False;
+  sbMove.IsPressed := False;
+  sbShape.IsPressed := False;
   if FMarkupOverlay <> nil then
   begin
     FMarkupOverlay.Tool := pmtPen;
@@ -667,7 +759,7 @@ begin
   end // if
   else
   begin
-    FComboColorBox.DropDown;
+    ccbColour.DropDown;
   end; // else
 end; // AcceptAnnotationColourAndClose
 
@@ -727,6 +819,7 @@ end; // ColourQuadMouseUp
 //
 // OPERATION : Hook colour-quad mouse-up and preview-swatch click so the
 //             dropdown can be dismissed by clicking the swatch or by a
+//             quick second release on the colour quad.
 //
 // I/P       : None
 //
@@ -746,17 +839,16 @@ var
   panelChild: TFmxObject;
 
 begin
-  if FComboColorBox = nil then
+  FColourPopup := nil;
+  FLastColourClickTick := 0;
+  if ccbColour = nil then
   begin
     Exit;
   end; // if
 
-  FColourPopup := nil;
-  FLastColourClickTick := 0;
-
-  for i := 0 to FComboColorBox.ChildrenCount - 1 do
+  for i := 0 to ccbColour.ChildrenCount - 1 do
   begin
-    child := FComboColorBox.Children[i];
+    child := ccbColour.Children[i];
     if not (child is TPopup) then
     begin
       Continue;
@@ -804,38 +896,23 @@ end; // WireColourComboCloseHandlers
 //***************************************************************************
 procedure TfMain.ComboColorBoxChange(Sender: TObject);
 begin
-  if FComboColorBox = nil then
+  if ccbColour = nil then
   begin
     Exit;
   end; // if
 
-  ApplyAnnotationColour(FComboColorBox.Color);
+  ApplyAnnotationColour(ccbColour.Color);
 
   sbPen.IsPressed := True;
   sbErase.IsPressed := False;
+  sbText.IsPressed := False;
+  sbMove.IsPressed := False;
+  sbShape.IsPressed := False;
   if FMarkupOverlay <> nil then
   begin
     FMarkupOverlay.Tool := pmtPen;
   end; // if
 end; // ComboColorBoxChange
-
-//***************************************************************************
-//
-// OPERATION : Kept for the designer-linked colour button; opens the combo
-//             colour box dropdown if it is still visible.
-//
-// I/P       : Sender : TObject - The colour toolbar button.
-//
-// O/P       : None
-//
-//***************************************************************************
-procedure TfMain.bSelectColourClick(Sender: TObject);
-begin
-  if FComboColorBox <> nil then
-  begin
-    FComboColorBox.DropDown;
-  end; // if
-end; // bSelectColourClick
 
 //***************************************************************************
 //
@@ -1071,8 +1148,33 @@ begin
   sbErase.IsPressed := False;
   sbText.IsPressed := False;
   sbMove.IsPressed := False;
+  sbShape.IsPressed := False;
   FMarkupOverlay.Tool := pmtPen;
 end;
+
+//***************************************************************************
+//
+// OPERATION : Switch to filled-rectangle shape mode (sticky mode).
+//
+// I/P       : Sender : TObject - The shape speed button.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.sbShapeClick(Sender: TObject);
+begin
+  if FMarkupOverlay = nil then
+  begin
+    Exit;
+  end; // if
+
+  sbShape.IsPressed := True;
+  sbPen.IsPressed := False;
+  sbErase.IsPressed := False;
+  sbText.IsPressed := False;
+  sbMove.IsPressed := False;
+  FMarkupOverlay.Tool := pmtShape;
+end; // sbShapeClick
 
 //***************************************************************************
 //
@@ -1097,6 +1199,7 @@ begin
   sbPen.IsPressed := False;
   sbText.IsPressed := False;
   sbMove.IsPressed := False;
+  sbShape.IsPressed := False;
   FMarkupOverlay.Tool := pmtErase;
 end;
 
@@ -1120,6 +1223,7 @@ begin
   sbPen.IsPressed := False;
   sbErase.IsPressed := False;
   sbText.IsPressed := False;
+  sbShape.IsPressed := False;
   FMarkupOverlay.Tool := pmtMove;
 end; // sbMoveClick
 
@@ -1143,6 +1247,7 @@ begin
   sbPen.IsPressed := False;
   sbErase.IsPressed := False;
   sbMove.IsPressed := False;
+  sbShape.IsPressed := False;
   FMarkupOverlay.Tool := pmtText;
 end; // sbTextClick
 

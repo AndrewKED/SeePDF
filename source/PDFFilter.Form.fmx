@@ -1,0 +1,174 @@
+object fPDFFilter: TfPDFFilter
+  Left = 0
+  Top = 0
+  BorderIcons = [biSystemMenu]
+  BorderStyle = ToolWindow
+  Caption = 'PDF filter'
+  ClientHeight = 150
+  ClientWidth = 775
+  Position = ScreenCenter
+  FormFactor.Width = 320
+  FormFactor.Height = 480
+  FormFactor.Devices = [Desktop]
+  OnCreate = FormCreate
+  OnClose = FormClose
+  DesignerMasterStyle = 0
+  object gbDetails: TGroupBox
+    Align = Client
+    Margins.Left = 10.000000000000000000
+    Margins.Top = 10.000000000000000000
+    Margins.Right = 10.000000000000000000
+    Margins.Bottom = 10.000000000000000000
+    Size.Width = 675.000000000000000000
+    Size.Height = 130.000000000000000000
+    Size.PlatformDefault = False
+    Text = ' Filter PDF list by...  '
+    TabOrder = 2
+    object eName: TEdit
+      Touch.InteractiveGestures = [LongTap, DoubleTap]
+      TabOrder = 0
+      Position.X = 140.000000000000000000
+      Position.Y = 30.000000000000000000
+      Size.Width = 516.000000000000000000
+      Size.Height = 22.000000000000000000
+      Size.PlatformDefault = False
+      TextPrompt = 'Partial/complete name, alternative name/s, composer, notes'
+    end
+    object Name: TLabel
+      Position.X = 20.000000000000000000
+      Position.Y = 33.000000000000000000
+      Size.Width = 66.000000000000000000
+      Size.Height = 17.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Text'
+      TabOrder = 7
+    end
+    object Label5: TLabel
+      Position.X = 20.000000000000000000
+      Position.Y = 93.000000000000000000
+      Size.Width = 111.000000000000000000
+      Size.Height = 17.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Time signature'
+      TabOrder = 6
+    end
+    object eTimeSignature: TEdit
+      Touch.InteractiveGestures = [LongTap, DoubleTap]
+      TabOrder = 1
+      Position.X = 140.000000000000000000
+      Position.Y = 90.000000000000000000
+      Size.Width = 66.000000000000000000
+      Size.Height = 22.000000000000000000
+      Size.PlatformDefault = False
+    end
+    object Label3: TLabel
+      Position.X = 405.000000000000000000
+      Position.Y = 93.000000000000000000
+      Size.Width = 56.000000000000000000
+      Size.Height = 17.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Genre'
+      TabOrder = 4
+    end
+    object cbGenre: TComboBox
+      Position.X = 466.000000000000000000
+      Position.Y = 90.000000000000000000
+      Size.Width = 190.000000000000000000
+      Size.Height = 22.000000000000000000
+      Size.PlatformDefault = False
+      TabOrder = 3
+    end
+    object Label7: TLabel
+      Position.X = 225.000000000000000000
+      Position.Y = 93.000000000000000000
+      Size.Width = 86.000000000000000000
+      Size.Height = 17.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Tempo (bpm)'
+      TabOrder = 5
+    end
+    object eTempo: TEdit
+      Touch.InteractiveGestures = [LongTap, DoubleTap]
+      TabOrder = 2
+      Position.X = 315.000000000000000000
+      Position.Y = 90.000000000000000000
+      Size.Width = 66.000000000000000000
+      Size.Height = 22.000000000000000000
+      Size.PlatformDefault = False
+    end
+    object cbFilterNames: TCheckBox
+      IsChecked = True
+      Position.X = 140.000000000000000000
+      Position.Y = 60.000000000000000000
+      TabOrder = 30
+      Text = 'Text in name/s'
+    end
+    object cbFilterComposer: TCheckBox
+      Position.X = 315.000000000000000000
+      Position.Y = 60.000000000000000000
+      TabOrder = 29
+      Text = 'Text in composer name'
+    end
+    object cbFilterNotes: TCheckBox
+      Position.X = 466.000000000000000000
+      Position.Y = 60.000000000000000000
+      Size.Width = 190.000000000000000000
+      Size.Height = 19.000000000000000000
+      Size.PlatformDefault = False
+      TabOrder = 28
+      Text = 'Text in notes'
+    end
+  end
+  object Panel1: TPanel
+    Align = Right
+    Position.X = 695.000000000000000000
+    Size.Width = 80.000000000000000000
+    Size.Height = 150.000000000000000000
+    Size.PlatformDefault = False
+    TabOrder = 3
+    object bDone: TButton
+      Align = Top
+      Enabled = False
+      StyledSettings = [Style, FontColor]
+      Margins.Left = 10.000000000000000000
+      Margins.Top = 10.000000000000000000
+      Margins.Right = 10.000000000000000000
+      Margins.Bottom = 10.000000000000000000
+      Position.X = 10.000000000000000000
+      Position.Y = 10.000000000000000000
+      Size.Width = 60.000000000000000000
+      Size.Height = 60.000000000000000000
+      Size.PlatformDefault = False
+      TabOrder = 1
+      Text = #61452
+      TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+      TextSettings.Font.Size = 30.000000000000000000
+      TextSettings.Trimming = None
+      OnClick = bDoneClick
+    end
+    object bCancel: TButton
+      Align = Client
+      Cancel = True
+      StyledSettings = [Style, FontColor]
+      Margins.Left = 10.000000000000000000
+      Margins.Right = 10.000000000000000000
+      Margins.Bottom = 10.000000000000000000
+      Size.Width = 60.000000000000000000
+      Size.Height = 60.000000000000000000
+      Size.PlatformDefault = False
+      TabOrder = 0
+      Text = 'X'
+      TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+      TextSettings.Font.Size = 30.000000000000000000
+      TextSettings.Trimming = None
+      OnClick = bCancelClick
+    end
+  end
+  object timPreview: TTimer
+    Enabled = False
+    Interval = 200
+    OnTimer = timPreviewTimer
+    Left = 24
+    Top = 8
+  end
+end
