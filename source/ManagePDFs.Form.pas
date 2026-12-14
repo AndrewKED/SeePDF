@@ -1,4 +1,4 @@
-﻿unit ManagePDFs.Form;
+unit ManagePDFs.Form;
 
 interface
 
@@ -49,6 +49,7 @@ type
     sbFilter: TSpeedButton;
     lblListStatus: TLabel;
     scGenre: TStringColumn;
+    bPreview: TButton;
     procedure bAddClick(Sender: TObject);
     procedure bEditClick(Sender: TObject);
     procedure bAcceptClick(Sender: TObject);
@@ -67,6 +68,7 @@ type
     procedure bAudioClick(Sender: TObject);
     procedure sbFilterClick(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
+    procedure bPreviewClick(Sender: TObject);
   private
     { Private declarations }
     type
@@ -112,6 +114,7 @@ type
     procedure LayoutFileColumns;
     function GenreName(const genreId: Integer): string;
     function VerticalScrollBarWidth : Single;
+    function ResolveSelectedPath(out AFullPath: string): Boolean;
     procedure SetupEscapeToCancel;
     procedure EscapeCancelExecute(Sender: TObject);
   public
@@ -131,6 +134,7 @@ uses
 {$ENDIF}
   FireDAC.Stan.Param, Data.DB,
   Constants, Configuration, Data,
+  PdfPreview.Form,
   Hash_Ops, FMX.Grid_Ops, Str_Ops, Character_Ops;
 
 {$R *.fmx}
@@ -679,6 +683,7 @@ begin
   end; // try
 
   bEdit.Enabled := sgFiles.RowCount > 0;
+  bPreview.Enabled := sgFiles.RowCount > 0;
   if sgFiles.RowCount > 0 then
   begin
     sgFiles.Selected := selectRow;
@@ -709,6 +714,8 @@ begin
     savedId := recordDetails[sgFiles.Selected].Id;
   end; // if
   ShowSelectedRecord;
+  bPreview.Enabled := (sgFiles.Selected >= 0) and
+    (sgFiles.Selected < Length(recordDetails));
 end; // sgFilesSelChanged
 
 //***************************************************************************
@@ -867,6 +874,87 @@ begin
   if Trim(eName.Text) = '' then
     eName.Text := TPath.GetFileNameWithoutExtension(relativePath);
 end; // bOpenFileClick
+
+//***************************************************************************
+//
+// OPERATION : Resolve the selected score row to an absolute PDF path on disk.
+//
+// I/P       : None
+//
+// O/P       : AFullPath : string - Absolute path when Result is True.
+//
+//             Boolean - True when a readable PDF path was resolved.
+//
+//***************************************************************************
+function TfManagePDFs.ResolveSelectedPath(out AFullPath: string): Boolean;
+var
+  row: Integer;
+  rootDir: string;
+  storedPath: string;
+
+begin
+  Result := False;
+  AFullPath := '';
+  row := sgFiles.Selected;
+  if (row < 0) or (row >= Length(recordDetails)) then
+  begin
+    Exit;
+  end; // if
+
+  storedPath := Trim(recordDetails[row].Path);
+  if storedPath = '' then
+  begin
+    FMX.Dialogs.ShowMessage('This score has no file path.');
+    Exit;
+  end; // if
+
+  rootDir := progConfig.ReadString('Files', 'PDF Dir', TPath.GetDocumentsPath);
+  if TPath.IsRelativePath(storedPath) then
+  begin
+    AFullPath := TPath.Combine(rootDir, storedPath);
+  end // if
+  else
+  begin
+    AFullPath := storedPath;
+  end; // else
+
+  if not TFile.Exists(AFullPath) then
+  begin
+    FMX.Dialogs.ShowMessage('File not found: ' + AFullPath);
+    AFullPath := '';
+    Exit;
+  end; // if
+
+  Result := True;
+end; // ResolveSelectedPath
+
+//***************************************************************************
+//
+// OPERATION : Preview the selected PDF in a small centred in-app viewer.
+//
+// I/P       : Sender : TObject - The Preview button.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManagePDFs.bPreviewClick(Sender: TObject);
+var
+  fullPath: string;
+  dlg: TfPdfPreview;
+
+begin
+  if not ResolveSelectedPath(fullPath) then
+  begin
+    Exit;
+  end; // if
+
+  dlg := TfPdfPreview.Create(Self);
+  try
+    dlg.Execute(fullPath);
+  finally
+    FreeAndNil(dlg);
+  end; // try
+end; // bPreviewClick
 
 //***************************************************************************
 //

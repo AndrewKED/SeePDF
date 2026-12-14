@@ -52,8 +52,7 @@ type
     memPDFNotes: TMemo;
     sgPDFs: TStringGrid;
     scPDFName: TStringColumn;
-    scGenre: TStringColumn;
-    scTimeSignature: TStringColumn;
+    scGenre: TStringColumn;  scTimeSignature: TStringColumn;
     procedure bAddClick(Sender: TObject);
     procedure bEditClick(Sender: TObject);
     procedure bAcceptClick(Sender: TObject);

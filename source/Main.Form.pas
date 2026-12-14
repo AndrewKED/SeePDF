@@ -21,7 +21,6 @@ uses
   FMX.DialogService.Sync,
   FMX.Controls.Presentation,
   FMX.StdCtrls,
-  FMX.Colors,
   DX.Pdf.Viewer.FMX,
   DX.Pdf.Document,
   Pdf.PageTurn.Touch,
@@ -51,13 +50,12 @@ type
     bEraseAll: TButton;
     sbPen: TSpeedButton; sbErase: TSpeedButton;
     bAnnotate: TButton;
-    ColorPicker1: TColorPicker;
     bUndo: TButton;
     bRedo: TButton;
     sbText: TSpeedButton;
     sbMove: TSpeedButton;
     sbShape: TSpeedButton;
-    ccbColour: TComboColorBox;
+    sbColour: TButton;
     sbOpacity: TButton;
     procedure FormCreate(Sender: TObject);
     procedure FormShow(Sender: TObject);
@@ -75,7 +73,7 @@ type
     procedure bRedoClick(Sender: TObject);
     procedure sbMoveClick(Sender: TObject);
     procedure sbShapeClick(Sender: TObject);
-    procedure ComboColorBoxChange(Sender: TObject);
+    procedure sbColourClick(Sender: TObject);
     procedure sbOpacityClick(Sender: TObject);
   private
     annotating : Boolean;
@@ -86,8 +84,7 @@ type
     FAnnotations: TScoreAnnotations;
     FMarkupOverlay: TPdfMarkupOverlay;
     FScoreId: Int64;
-    FColourPopup: TPopup;
-    FLastColourClickTick: UInt64;
+    FAnnotationColour: TAlphaColor;
     FOpacityLevel: Integer;
     FSetId: Int64;
     FSetName: string;
@@ -107,17 +104,13 @@ type
     procedure AnnotationsChanged(Sender: TObject);
     procedure ApplyAnnotationColour(AColor: TAlphaColor);
     function CurrentOpacityAlpha: Byte;
-    procedure SetupColourCombo;
+    procedure SetupColourButton;
     procedure SetupOpacityButton;
+    procedure UpdateColourButton;
     procedure UpdateOpacityButton;
     procedure LoadAnnotationSettings;
     procedure SaveAnnotationSettings;
     procedure ApplyAnnotationToolButtons;
-    procedure AcceptAnnotationColourAndClose;
-    procedure ColourPopupAcceptClick(Sender: TObject);
-    procedure ColourQuadMouseUp(Sender: TObject; Button: TMouseButton;
-      Shift: TShiftState; X, Y: Single);
-    procedure WireColourComboCloseHandlers;
     procedure UpdateStatusBar;
     procedure OnPdfViewerPageChanged(Sender: TObject);
     procedure OpenSettings;
@@ -160,7 +153,7 @@ uses
   Configuration, Data,
   Menu.Form, Settings.Form,
   ManagePDFs.Form, ManageAudio.Form, ManageSets.Form,
-  About.Form, TextAnnotation.Form, Opacity.Form,
+  About.Form, TextAnnotation.Form, Opacity.Form, Colour.Form,
   Font_Ops, Form_Ops;
 
 {$R *.fmx}
@@ -205,7 +198,7 @@ begin
   sbText.GroupName := 'MarkupTools';
   sbMove.GroupName := 'MarkupTools';
   sbShape.GroupName := 'MarkupTools';
-  SetupColourCombo;
+  SetupColourButton;
   SetupOpacityButton;
   LoadAnnotationSettings;
 
@@ -235,10 +228,7 @@ begin
     if annotating then
     begin
       ApplyAnnotationToolButtons;
-      if ccbColour <> nil then
-      begin
-        ApplyAnnotationColour(ccbColour.Color);
-      end; // if
+      ApplyAnnotationColour(FAnnotationColour);
       UpdateOpacityButton;
     end // if
     else
@@ -634,11 +624,7 @@ var
 begin
   rgb.Color := AColor;
   rgb.A := $FF;
-
-  if (ccbColour <> nil) and (ccbColour.Color <> rgb.Color) then
-  begin
-    ccbColour.Color := rgb.Color;
-  end; // if
+  FAnnotationColour := rgb.Color;
 
   if FMarkupOverlay <> nil then
   begin
@@ -647,6 +633,7 @@ begin
     FMarkupOverlay.PenColor := pen.Color;
   end; // if
 
+  UpdateColourButton;
   UpdateOpacityButton;
 end; // ApplyAnnotationColour
 
@@ -679,39 +666,60 @@ end; // CurrentOpacityAlpha
 
 //***************************************************************************
 //
-// OPERATION : Finish wiring the design-time colour combo for pen colour.
+// OPERATION : Initialise the colour toolbar button for new pen / shape / text marks.
 //
 // I/P       : None
 //
 // O/P       : None
 //
 //***************************************************************************
-procedure TfMain.SetupColourCombo;
+procedure TfMain.SetupColourButton;
 begin
-  if ColorPicker1 <> nil then
+  if FAnnotationColour = 0 then
   begin
-    ColorPicker1.Visible := False;
-    ColorPicker1.HitTest := False;
+    FAnnotationColour := TAlphaColors.Red;
   end; // if
 
-  if ccbColour = nil then
+  if sbColour <> nil then
+  begin
+    sbColour.Hint := 'Annotation colour';
+    sbColour.ShowHint := True;
+    sbColour.OnClick := sbColourClick;
+  end; // if
+
+  UpdateColourButton;
+end; // SetupColourButton
+
+//***************************************************************************
+//
+// OPERATION : Show the current annotation colour on the toolbar colour button.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.UpdateColourButton;
+var
+  rgb: TAlphaColorRec;
+
+begin
+  if sbColour = nil then
   begin
     Exit;
   end; // if
 
-  ccbColour.UseAlpha := False;
-  ccbColour.Hint := 'Annotation colour';
-  ccbColour.ShowHint := True;
-  ccbColour.OnChange := ComboColorBoxChange;
-  if (ccbColour.Color = TAlphaColors.Null) or
-     (ccbColour.Color = TAlphaColors.White) then
-  begin
-    // Designer defaults; LoadAnnotationSettings may replace this.
-    ccbColour.Color := TAlphaColors.Red;
-  end; // if
+  rgb.Color := FAnnotationColour;
+  rgb.A := $FF;
 
-  WireColourComboCloseHandlers;
-end; // SetupColourCombo
+  sbColour.Text := #$F0C8;
+  sbColour.StyledSettings := sbColour.StyledSettings -
+    [TStyledSetting.Family, TStyledSetting.Size, TStyledSetting.FontColor];
+  sbColour.TextSettings.Font.Family := 'Font Awesome 6 Pro Solid';
+  sbColour.TextSettings.Font.Size := 18;
+  sbColour.TextSettings.FontColor := rgb.Color;
+  sbColour.FontColor := rgb.Color;
+end; // UpdateColourButton
 
 //***************************************************************************
 //
@@ -739,14 +747,7 @@ begin
   sbOpacity.TextSettings.Font.Family := 'Font Awesome 6 Pro Solid';
   sbOpacity.TextSettings.Font.Size := 18;
 
-  if ccbColour <> nil then
-  begin
-    rgb.Color := ccbColour.Color;
-  end // if
-  else
-  begin
-    rgb.Color := TAlphaColors.Red;
-  end; // else
+  rgb.Color := FAnnotationColour;
   note.R := rgb.R;
   note.G := rgb.G;
   note.B := rgb.B;
@@ -844,19 +845,10 @@ begin
   end; // if
 
   colour := progConfig.ReadInteger('Annotations', 'Colour', Integer(TAlphaColors.Red));
-  if ccbColour <> nil then
+  FAnnotationColour := TAlphaColor(colour);
+  if (FAnnotationColour = TAlphaColors.Null) or (FAnnotationColour = 0) then
   begin
-    ccbColour.OnChange := nil;
-    try
-      ccbColour.Color := TAlphaColor(colour);
-      if (ccbColour.Color = TAlphaColors.Null) or
-         (ccbColour.Color = 0) then
-      begin
-        ccbColour.Color := TAlphaColors.Red;
-      end; // if
-    finally
-      ccbColour.OnChange := ComboColorBoxChange;
-    end; // try
+    FAnnotationColour := TAlphaColors.Red;
   end; // if
 
   sbPen.IsPressed := False;
@@ -889,10 +881,7 @@ begin
     end; // else
   end; // case
 
-  if ccbColour <> nil then
-  begin
-    ApplyAnnotationColour(ccbColour.Color);
-  end; // if
+  ApplyAnnotationColour(FAnnotationColour);
   UpdateOpacityButton;
 end; // LoadAnnotationSettings
 
@@ -911,10 +900,7 @@ var
 
 begin
   progConfig.WriteInteger('Annotations', 'OpacityLevel', FOpacityLevel);
-  if ccbColour <> nil then
-  begin
-    progConfig.WriteInteger('Annotations', 'Colour', Integer(ccbColour.Color));
-  end; // if
+  progConfig.WriteInteger('Annotations', 'Colour', Integer(FAnnotationColour));
 
   if sbErase.IsPressed then
   begin
@@ -955,15 +941,7 @@ var
   colour: TAlphaColor;
 
 begin
-  if ccbColour <> nil then
-  begin
-    colour := ccbColour.Color;
-  end // if
-  else
-  begin
-    colour := TAlphaColors.Red;
-  end; // else
-
+  colour := FAnnotationColour;
   level := FOpacityLevel;
   dlg := TfOpacity.Create(Self);
   try
@@ -981,176 +959,31 @@ end; // sbOpacityClick
 
 //***************************************************************************
 //
-// OPERATION : Accept the current combo colour and close the colour dropdown,
-//             leaving the active markup tool unchanged.
+// OPERATION : Open the centred fixed-palette colour picker and apply the choice.
 //
-// I/P       : None
-//
-// O/P       : None
-//
-//***************************************************************************
-procedure TfMain.AcceptAnnotationColourAndClose;
-begin
-  if ccbColour = nil then
-  begin
-    Exit;
-  end; // if
-
-  ApplyAnnotationColour(ccbColour.Color);
-  SaveAnnotationSettings;
-
-  if FColourPopup <> nil then
-  begin
-    FColourPopup.IsOpen := False;
-  end // if
-  else
-  begin
-    ccbColour.DropDown;
-  end; // else
-end; // AcceptAnnotationColourAndClose
-
-//***************************************************************************
-//
-// OPERATION : Accept and close when the preview swatch is clicked.
-//
-// I/P       : Sender : TObject - The preview colour swatch.
+// I/P       : Sender : TObject - The colour toolbar button.
 //
 // O/P       : None
 //
 //***************************************************************************
-procedure TfMain.ColourPopupAcceptClick(Sender: TObject);
-begin
-  AcceptAnnotationColourAndClose;
-end; // ColourPopupAcceptClick
-
-//***************************************************************************
-//
-// OPERATION : Detect a second quick release on the colour quad as a
-//             double-click / confirm, then accept and close. FMX OnDblClick
-//             is unreliable here because the quad uses mouse capture for drag.
-//
-// I/P       : Sender, Button, Shift, X, Y - Standard FMX mouse-up arguments.
-//
-// O/P       : None
-//
-//***************************************************************************
-procedure TfMain.ColourQuadMouseUp(Sender: TObject; Button: TMouseButton;
-  Shift: TShiftState; X, Y: Single);
+procedure TfMain.sbColourClick(Sender: TObject);
 var
-  nowTick: UInt64;
-  interval: UInt64;
+  dlg: TfColour;
+  colour: TAlphaColor;
 
 begin
-  if Button <> TMouseButton.mbLeft then
-  begin
-    Exit;
-  end; // if
-
-  nowTick := TThread.GetTickCount64;
-  interval := GetDoubleClickTime;
-
-  if (FLastColourClickTick <> 0) and
-     ((nowTick - FLastColourClickTick) <= interval) then
-  begin
-    FLastColourClickTick := 0;
-    AcceptAnnotationColourAndClose;
-  end // if
-  else
-  begin
-    FLastColourClickTick := nowTick;
-  end; // else
-end; // ColourQuadMouseUp
-
-//***************************************************************************
-//
-// OPERATION : Hook colour-quad mouse-up and preview-swatch click so the
-//             dropdown can be dismissed by clicking the swatch or by a
-//             quick second release on the colour quad.
-//
-// I/P       : None
-//
-// O/P       : None
-//
-//***************************************************************************
-procedure TfMain.WireColourComboCloseHandlers;
-var
-  i: Integer;
-  j: Integer;
-  child: TFmxObject;
-  nested: TFmxObject;
-  panel: TColorPanel;
-  quad: TColorQuad;
-  box: TColorBox;
-  k: Integer;
-  panelChild: TFmxObject;
-
-begin
-  FColourPopup := nil;
-  FLastColourClickTick := 0;
-  if ccbColour = nil then
-  begin
-    Exit;
-  end; // if
-
-  for i := 0 to ccbColour.ChildrenCount - 1 do
-  begin
-    child := ccbColour.Children[i];
-    if not (child is TPopup) then
+  colour := FAnnotationColour;
+  dlg := TfColour.Create(Self);
+  try
+    if dlg.Execute(colour) then
     begin
-      Continue;
+      ApplyAnnotationColour(colour);
+      SaveAnnotationSettings;
     end; // if
-
-    FColourPopup := TPopup(child);
-
-    for j := 0 to FColourPopup.ChildrenCount - 1 do
-    begin
-      nested := FColourPopup.Children[j];
-
-      if nested is TColorBox then
-      begin
-        box := TColorBox(nested);
-        box.OnClick := ColourPopupAcceptClick;
-        box.Hint := 'Click to accept colour';
-        box.ShowHint := True;
-      end; // if
-
-      if nested is TColorPanel then
-      begin
-        panel := TColorPanel(nested);
-        for k := 0 to panel.ChildrenCount - 1 do
-        begin
-          panelChild := panel.Children[k];
-          if panelChild is TColorQuad then
-          begin
-            quad := TColorQuad(panelChild);
-            quad.OnMouseUp := ColourQuadMouseUp;
-          end; // if
-        end; // for
-      end; // if
-    end; // for
-  end; // for
-end; // WireColourComboCloseHandlers
-
-//***************************************************************************
-//
-// OPERATION : Update the pen colour when the combo colour box changes.
-//
-// I/P       : Sender : TObject - The combo colour box.
-//
-// O/P       : None
-//
-//***************************************************************************
-procedure TfMain.ComboColorBoxChange(Sender: TObject);
-begin
-  if ccbColour = nil then
-  begin
-    Exit;
-  end; // if
-
-  // Colour only — do not switch away from text / shape / move / pen / erase.
-  ApplyAnnotationColour(ccbColour.Color);
-  SaveAnnotationSettings;
-end; // ComboColorBoxChange
+  finally
+    FreeAndNil(dlg);
+  end; // try
+end; // sbColourClick
 
 //***************************************************************************
 //

@@ -38,6 +38,7 @@ uses
   Pdf.Markup.Overlay in 'source\Pdf.Markup.Overlay.pas',
   TextAnnotation.Form in 'source\TextAnnotation.Form.pas' {fTextAnnotation},
   Opacity.Form in 'source\Opacity.Form.pas' {fOpacity},
+  Colour.Form in 'source\Colour.Form.pas' {fColour},
   PDFFilter.Form in 'source\PDFFilter.Form.pas' {fPDFFilter},
   Character_Ops in '..\..\DUnits12\Character_Ops.pas',
   SelectPDFs.Form in 'source\SelectPDFs.Form.pas' {fSelectPDF},

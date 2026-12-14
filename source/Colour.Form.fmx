@@ -1,0 +1,22 @@
+object fColour: TfColour
+  Left = 0
+  Top = 0
+  BorderIcons = [biSystemMenu]
+  BorderStyle = Single
+  Caption = 'Colour'
+  ClientHeight = 450
+  ClientWidth = 442
+  Position = ScreenCenter
+  FormFactor.Width = 320
+  FormFactor.Height = 480
+  FormFactor.Devices = [Desktop]
+  OnCreate = FormCreate
+  DesignerMasterStyle = 0
+  object layButtons: TLayout
+    Align = Client
+    Size.Width = 442.000000000000000000
+    Size.Height = 450.000000000000000000
+    Size.PlatformDefault = False
+    TabOrder = 0
+  end
+end

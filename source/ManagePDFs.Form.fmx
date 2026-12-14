@@ -109,12 +109,12 @@ object fManagePDFs: TfManagePDFs
         Margins.Left = 10.000000000000000000
         Margins.Top = 10.000000000000000000
         Margins.Bottom = 10.000000000000000000
-        Position.X = 100.000000000000000000
+        Position.X = 190.000000000000000000
         Position.Y = 10.000000000000000000
         Size.Width = 80.000000000000000000
         Size.Height = 80.000000000000000000
         Size.PlatformDefault = False
-        TabOrder = 7
+        TabOrder = 8
         Text = '+'
         TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
         TextSettings.Font.Size = 30.000000000000000000
@@ -131,12 +131,12 @@ object fManagePDFs: TfManagePDFs
         Margins.Left = 10.000000000000000000
         Margins.Top = 10.000000000000000000
         Margins.Bottom = 10.000000000000000000
-        Position.X = 190.000000000000000000
+        Position.X = 280.000000000000000000
         Position.Y = 10.000000000000000000
         Size.Width = 80.000000000000000000
         Size.Height = 80.000000000000000000
         Size.PlatformDefault = False
-        TabOrder = 6
+        TabOrder = 7
         Text = #61508
         TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
         TextSettings.Font.Size = 30.000000000000000000
@@ -149,15 +149,15 @@ object fManagePDFs: TfManagePDFs
         Align = Left
         StyledSettings = [Style, FontColor]
         Hint = 'Delete'
-        Margins.Left = 10.000000000000000000
+        Margins.Left = 50.000000000000000000
         Margins.Top = 10.000000000000000000
         Margins.Bottom = 10.000000000000000000
-        Position.X = 280.000000000000000000
+        Position.X = 680.000000000000000000
         Position.Y = 10.000000000000000000
         Size.Width = 80.000000000000000000
         Size.Height = 80.000000000000000000
         Size.PlatformDefault = False
-        TabOrder = 5
+        TabOrder = 6
         Text = #61944
         TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
         TextSettings.Font.Size = 30.000000000000000000
@@ -173,12 +173,12 @@ object fManagePDFs: TfManagePDFs
         Margins.Left = 10.000000000000000000
         Margins.Top = 10.000000000000000000
         Margins.Bottom = 10.000000000000000000
-        Position.X = 370.000000000000000000
+        Position.X = 460.000000000000000000
         Position.Y = 10.000000000000000000
         Size.Width = 80.000000000000000000
         Size.Height = 80.000000000000000000
         Size.PlatformDefault = False
-        TabOrder = 4
+        TabOrder = 5
         Text = #61925
         TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
         TextSettings.Font.Size = 30.000000000000000000
@@ -193,12 +193,12 @@ object fManagePDFs: TfManagePDFs
         Margins.Left = 10.000000000000000000
         Margins.Top = 10.000000000000000000
         Margins.Bottom = 10.000000000000000000
-        Position.X = 460.000000000000000000
+        Position.X = 370.000000000000000000
         Position.Y = 10.000000000000000000
         Size.Width = 80.000000000000000000
         Size.Height = 80.000000000000000000
         Size.PlatformDefault = False
-        TabOrder = 3
+        TabOrder = 4
         Text = #61441
         TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
         TextSettings.Font.Size = 30.000000000000000000
@@ -219,7 +219,7 @@ object fManagePDFs: TfManagePDFs
         Size.Width = 80.000000000000000000
         Size.Height = 80.000000000000000000
         Size.PlatformDefault = False
-        TabOrder = 2
+        TabOrder = 3
         Text = #61550
         TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
         TextSettings.Font.Size = 30.000000000000000000
@@ -248,6 +248,27 @@ object fManagePDFs: TfManagePDFs
         TextSettings.Font.Size = 30.000000000000000000
         TextSettings.Trimming = None
         OnClick = sbFilterClick
+      end
+      object bPreview: TButton
+        Align = Left
+        StyledSettings = [Style, FontColor]
+        Hint = 'Preview'
+        Margins.Left = 10.000000000000000000
+        Margins.Top = 10.000000000000000000
+        Margins.Bottom = 10.000000000000000000
+        Position.X = 100.000000000000000000
+        Position.Y = 10.000000000000000000
+        Size.Width = 80.000000000000000000
+        Size.Height = 80.000000000000000000
+        Size.PlatformDefault = False
+        TabOrder = 2
+        Text = #61442
+        TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+        TextSettings.Font.Size = 30.000000000000000000
+        TextSettings.Trimming = None
+        ParentShowHint = False
+        ShowHint = True
+        OnClick = bPreviewClick
       end
     end
     object pEdit: TPanel

@@ -9,8 +9,9 @@ unit PdfPreview.Form;
 interface
 
 uses
-  System.SysUtils, System.Types, System.UITypes, System.Classes, System.Variants,
-  FMX.Types, FMX.Controls, FMX.Forms, FMX.Graphics, FMX.Dialogs,
+  System.SysUtils, System.Types, System.UITypes, System.Classes, System.Actions,
+  System.Variants,
+  FMX.Types, FMX.Controls, FMX.Forms, FMX.Graphics, FMX.ActnList, FMX.Dialogs,
   DX.Pdf.Viewer.FMX, DX.Pdf.Document;
 
 type
@@ -22,6 +23,8 @@ type
     FPdfViewer: TPdfViewer;
     FFilePath: string;
     procedure ApplyHalfScreenSize;
+    procedure SetupEscapeToClose;
+    procedure EscapeCloseExecute(Sender: TObject);
   public
     function Execute(const AFilePath: string): Boolean;
   end;
@@ -62,9 +65,45 @@ begin
     screenH := 800;
   end; // if
 
-  Width := Trunc(screenW *0.5);
-  Height := Trunc(screenH *0.5);
+  Width := Trunc(screenW * 0.5);
+  Height := Trunc(screenH * 0.5);
 end; // ApplyHalfScreenSize
+
+//***************************************************************************
+//
+// OPERATION : Wire Escape so the preview dialog closes without Accept.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfPdfPreview.SetupEscapeToClose;
+var
+  actions: TActionList;
+  act: TAction;
+
+begin
+  actions := TActionList.Create(Self);
+  act := TAction.Create(Self);
+  act.ActionList := actions;
+  act.ShortCut := vkEscape;
+  act.OnExecute := EscapeCloseExecute;
+end; // SetupEscapeToClose
+
+//***************************************************************************
+//
+// OPERATION : Close the modal preview when Escape is pressed.
+//
+// I/P       : Sender : TObject - The Escape action.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfPdfPreview.EscapeCloseExecute(Sender: TObject);
+begin
+  ModalResult := mrCancel;
+end; // EscapeCloseExecute
 
 //***************************************************************************
 //
@@ -77,6 +116,7 @@ end; // ApplyHalfScreenSize
 //***************************************************************************
 procedure TfPdfPreview.FormCreate(Sender: TObject);
 begin
+  SetupEscapeToClose;
   FFilePath := '';
   FPdfViewer := TPdfViewer.Create(Self);
   FPdfViewer.Parent := Self;

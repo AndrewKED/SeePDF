@@ -244,21 +244,25 @@ object fMain: TfMain
       TextSettings.Trimming = None
       OnClick = sbShapeClick
     end
-    object ccbColour: TComboColorBox
+    object sbColour: TButton
       Align = Right
-      Color = claRed
+      StyledSettings = [Style]
       Hint = 'Annotation colour'
       Margins.Top = 3.000000000000000000
-      Margins.Right = 20.000000000000000000
+      Margins.Right = 10.000000000000000000
       Margins.Bottom = 3.000000000000000000
-      Position.X = 113.000000000000000000
+      Position.X = 143.000000000000000000
       Position.Y = 3.000000000000000000
-      Size.Width = 60.000000000000000000
+      Size.Width = 30.000000000000000000
       Size.Height = 30.000000000000000000
       Size.PlatformDefault = False
-      TabOrder = 10
-      UseAlpha = False
-      OnChange = ComboColorBoxChange
+      Text = #61640
+      TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+      TextSettings.Font.Size = 18.000000000000000000
+      TextSettings.Trimming = None
+      ParentShowHint = False
+      ShowHint = True
+      OnClick = sbColourClick
     end
     object sbOpacity: TButton
       Align = Right
@@ -295,15 +299,7 @@ object fMain: TfMain
     TextSettings.Trimming = None
     OnClick = bAnnotateClick
   end
-  object ColorPicker1: TColorPicker
-    Position.X = 510.000000000000000000
-    Position.Y = 265.000000000000000000
-    Size.Width = 32.000000000000000000
-    Size.Height = 160.000000000000000000
-    Size.PlatformDefault = False
-    TabOrder = 13
-    Visible = False
-  end
+
   object cpDrv: TCommPortDriver
     Port = pnCustom
     PortName = '\\.\COM5'
