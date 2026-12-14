@@ -14,6 +14,9 @@
 
   Distances are in FMX logical pixels. The VCL unit scales the same design
   distances from 96 DPI because VCL mouse positions are device pixels.
+
+  Optional OnTurnForward / OnTurnBack let the host apply set-aware navigation
+  instead of calling NextPage / PreviousPage on the viewer alone.
 *******************************************************************************}
 unit Pdf.PageTurn.Touch;
 
@@ -37,6 +40,8 @@ type
     FTracking: Boolean;
     FEnabled: Boolean;
     FStart: TPointF;
+    FOnTurnForward: TNotifyEvent;
+    FOnTurnBack: TNotifyEvent;
     procedure ViewerMouseDown(Sender: TObject; Button: TMouseButton;
       Shift: TShiftState; X, Y: Single);
     procedure ViewerMouseUp(Sender: TObject; Button: TMouseButton;
@@ -47,10 +52,14 @@ type
     procedure CaptureViewer;
     procedure ReleaseViewer;
     procedure SetEnabled(const AValue: Boolean);
+    procedure DoTurnForward;
+    procedure DoTurnBack;
   public
     constructor Create(AViewer: TPdfViewer);
     destructor Destroy; override;
     property Enabled: Boolean read FEnabled write SetEnabled;
+    property OnTurnForward: TNotifyEvent read FOnTurnForward write FOnTurnForward;
+    property OnTurnBack: TNotifyEvent read FOnTurnBack write FOnTurnBack;
   end;
 
 implementation
@@ -113,6 +122,48 @@ end; // Destroy
 
 //***************************************************************************
 //
+// OPERATION : Advance one performance page (host callback or viewer NextPage).
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TPdfPageTurnTouch.DoTurnForward;
+begin
+  if Assigned(FOnTurnForward) then
+  begin
+    FOnTurnForward(Self);
+  end // if
+  else if FViewer <> nil then
+  begin
+    FViewer.NextPage;
+  end; // else if
+end; // DoTurnForward
+
+//***************************************************************************
+//
+// OPERATION : Go back one performance page (host callback or viewer PreviousPage).
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TPdfPageTurnTouch.DoTurnBack;
+begin
+  if Assigned(FOnTurnBack) then
+  begin
+    FOnTurnBack(Self);
+  end // if
+  else if FViewer <> nil then
+  begin
+    FViewer.PreviousPage;
+  end; // else if
+end; // DoTurnBack
+
+//***************************************************************************
+//
 // OPERATION : Remember where the finger or mouse button went down, and
 //             capture the pointer until it is released.
 //
@@ -126,7 +177,9 @@ begin
   FTracking := True;
   FStart := APos;
   if FViewer.CanFocus then
+  begin
     FViewer.SetFocus;
+  end; // if
   CaptureViewer;
 end; // BeginTurn
 
@@ -144,7 +197,9 @@ end; // BeginTurn
 procedure TPdfPageTurnTouch.CaptureViewer;
 begin
   if (FViewer <> nil) and (FViewer.Root <> nil) then
+  begin
     FViewer.Root.Captured := FViewer;
+  end; // if
 end; // CaptureViewer
 
 //***************************************************************************
@@ -161,7 +216,9 @@ begin
   if (FViewer <> nil) and (FViewer.Root <> nil) and
      (FViewer.Root.Captured <> nil) and
      (FViewer.Root.Captured.GetObject = FViewer) then
+  begin
     FViewer.Root.Captured := nil;
+  end; // if
 end; // ReleaseViewer
 
 //***************************************************************************
@@ -204,16 +261,24 @@ begin
   begin
     // Finger moving left turns forward, matching a page turning over.
     if dx < 0 then
-      FViewer.NextPage
+    begin
+      DoTurnForward;
+    end // if
     else
-      FViewer.PreviousPage;
+    begin
+      DoTurnBack;
+    end; // else
   end // if
   else if (Abs(dy) < SWIPE_MIN) or (Abs(dx) >= Abs(dy)) then
   begin
     if FStart.X >= (FViewer.Width / 2) then
-      FViewer.NextPage
+    begin
+      DoTurnForward;
+    end // if
     else
-      FViewer.PreviousPage;
+    begin
+      DoTurnBack;
+    end; // else
   end; // if
 end; // FinishTurn
 
@@ -259,7 +324,9 @@ procedure TPdfPageTurnTouch.ViewerMouseDown(Sender: TObject; Button: TMouseButto
   Shift: TShiftState; X, Y: Single);
 begin
   if Assigned(FOldMouseDown) then
+  begin
     FOldMouseDown(Sender, Button, Shift, X, Y);
+  end; // if
 
   if not FEnabled then
   begin
@@ -267,10 +334,14 @@ begin
   end; // if
 
   if (FViewer = nil) or (not FViewer.IsDocumentLoaded) then
+  begin
     Exit;
+  end; // if
 
   if Button = TMouseButton.mbLeft then
+  begin
     BeginTurn(TPointF.Create(X, Y));
+  end; // if
 end; // ViewerMouseDown
 
 //***************************************************************************
@@ -295,7 +366,9 @@ var
 
 begin
   if Assigned(FOldMouseUp) then
+  begin
     FOldMouseUp(Sender, Button, Shift, X, Y);
+  end; // if
 
   if not FEnabled then
   begin

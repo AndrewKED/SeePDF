@@ -1,9 +1,9 @@
 object fManagePDFs: TfManagePDFs
   Left = 0
   Top = 0
-  BorderIcons = []
-  BorderStyle = None
-  Caption = 'Form1'
+  BorderIcons = [biSystemMenu]
+  BorderStyle = Single
+  Caption = 'PDFs'
   ClientHeight = 533
   ClientWidth = 1054
   Position = ScreenCenter
@@ -39,6 +39,8 @@ object fManagePDFs: TfManagePDFs
     Size.Width = 1054.000000000000000000
     Size.Height = 211.000000000000000000
     Size.PlatformDefault = False
+    TextSettings.Font.Size = 16.000000000000000000
+    StyledSettings = [Family, Style, FontColor]
     TabOrder = 1
     Options = [ColLines, RowLines, RowSelect, AlwaysShowSelection, Tabs, Header, HeaderClick, AutoDisplacement]
     OnHeaderClick = sgFilesHeaderClick
@@ -177,7 +179,7 @@ object fManagePDFs: TfManagePDFs
         Size.Height = 80.000000000000000000
         Size.PlatformDefault = False
         TabOrder = 4
-        Text = #61442
+        Text = #61925
         TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
         TextSettings.Font.Size = 30.000000000000000000
         TextSettings.Trimming = None
@@ -205,28 +207,6 @@ object fManagePDFs: TfManagePDFs
         ShowHint = True
         OnClick = bAudioClick
       end
-      object bClose: TButton
-        Align = Right
-        Cancel = True
-        StyledSettings = [Style, FontColor]
-        Hint = 'Close'
-        Margins.Top = 10.000000000000000000
-        Margins.Right = 10.000000000000000000
-        Margins.Bottom = 10.000000000000000000
-        Position.X = 964.000000000000000000
-        Position.Y = 10.000000000000000000
-        Size.Width = 80.000000000000000000
-        Size.Height = 80.000000000000000000
-        Size.PlatformDefault = False
-        TabOrder = 1
-        Text = #61536
-        TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
-        TextSettings.Font.Size = 30.000000000000000000
-        TextSettings.Trimming = None
-        ParentShowHint = False
-        ShowHint = True
-        OnClick = bCloseClick
-      end
       object bView: TButton
         Align = Left
         StyledSettings = [Style, FontColor]
@@ -252,7 +232,7 @@ object fManagePDFs: TfManagePDFs
         StaysPressed = True
         Align = Left
         StyledSettings = [Style, FontColor]
-        Hint = 'Filter PDF list'
+        Hint = 'Filter'
         Margins.Left = 10.000000000000000000
         Margins.Top = 10.000000000000000000
         Margins.Bottom = 10.000000000000000000
@@ -480,7 +460,7 @@ object fManagePDFs: TfManagePDFs
       ReadOnly = True
       Position.X = 140.000000000000000000
       Position.Y = 140.000000000000000000
-      Size.Width = 356.000000000000000000
+      Size.Width = 516.000000000000000000
       Size.Height = 22.000000000000000000
       Size.PlatformDefault = False
     end

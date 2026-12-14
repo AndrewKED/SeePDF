@@ -1,4 +1,4 @@
-﻿{*******************************************************************************
+{*******************************************************************************
   Unit: Main.Form
 
   FMX port of the VCL score viewer shell.
@@ -32,6 +32,12 @@ uses
   FMX.Media, FMX.ListBox;
 
 type
+  TSetSessionItem = record
+    ScoreId: Int64;
+    PdfPath: string;
+    Title: string;
+  end;
+
   TfMain = class(TForm)
     StatusBar: TStatusBar;
     StatusLabel: TLabel;
@@ -52,8 +58,9 @@ type
     sbMove: TSpeedButton;
     sbShape: TSpeedButton;
     ccbColour: TComboColorBox;
-    cbOpacity: TComboBox;
+    sbOpacity: TButton;
     procedure FormCreate(Sender: TObject);
+    procedure FormShow(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
     procedure bMenuClick(Sender: TObject);
     procedure cpDrvReceiveData(Sender: TObject; DataPtr: Pointer;
@@ -69,7 +76,7 @@ type
     procedure sbMoveClick(Sender: TObject);
     procedure sbShapeClick(Sender: TObject);
     procedure ComboColorBoxChange(Sender: TObject);
-    procedure cbOpacityChange(Sender: TObject);
+    procedure sbOpacityClick(Sender: TObject);
   private
     annotating : Boolean;
     FPdfViewer: TPdfViewer;
@@ -81,6 +88,13 @@ type
     FScoreId: Int64;
     FColourPopup: TPopup;
     FLastColourClickTick: UInt64;
+    FOpacityLevel: Integer;
+    FSetId: Int64;
+    FSetName: string;
+    FSetItems: TArray<TSetSessionItem>;
+    FSetItemIndex: Integer;
+    FStartupReady: Boolean;
+    FLoadingPdf: Boolean;
     procedure SetAnnotating;
     procedure CreatePdfViewer;
     procedure CreateMarkupOverlay;
@@ -94,7 +108,11 @@ type
     procedure ApplyAnnotationColour(AColor: TAlphaColor);
     function CurrentOpacityAlpha: Byte;
     procedure SetupColourCombo;
-    procedure SetupOpacityCombo;
+    procedure SetupOpacityButton;
+    procedure UpdateOpacityButton;
+    procedure LoadAnnotationSettings;
+    procedure SaveAnnotationSettings;
+    procedure ApplyAnnotationToolButtons;
     procedure AcceptAnnotationColourAndClose;
     procedure ColourPopupAcceptClick(Sender: TObject);
     procedure ColourQuadMouseUp(Sender: TObject; Button: TMouseButton;
@@ -110,6 +128,19 @@ type
     procedure FootPedal(Sender: TObject; Pedal: TFootswitchPedal);
     procedure FootStatusChanged(Sender: TObject);
     function FootswitchStatusText: string;
+    procedure ClearSetSession;
+    function InSetSession: Boolean;
+    procedure OpenStandalonePdf(const AFilePath: string);
+    procedure OpenSetSession(const ASetId: Int64);
+    procedure LoadSetItemAt(AIndex: Integer; AGoToLastPage: Boolean);
+    procedure TurnPerformancePage(ADelta: Integer);
+    procedure GoToSetBoundary(AToEnd: Boolean);
+    procedure PageTurnForward(Sender: TObject);
+    procedure PageTurnBack(Sender: TObject);
+    procedure PdfViewerKeyDown(Sender: TObject; var Key: Word;
+      var KeyChar: WideChar; Shift: TShiftState);
+    function ResolveScorePdfPath(const AStoredPath: string;
+      out AFullPath: string): Boolean;
   protected
     procedure LoadPdfFile(const AFilePath: string);
     procedure ProcessCommandLineParams;
@@ -126,9 +157,10 @@ implementation
 
 uses
   System.IOUtils,
-  Configuration,
-  Menu.Form, Settings.Form, ManagePDFs.Form, ManageAudio.Form, ManageSets.Form,
-  About.Form, TextAnnotation.Form,
+  Configuration, Data,
+  Menu.Form, Settings.Form,
+  ManagePDFs.Form, ManageAudio.Form, ManageSets.Form,
+  About.Form, TextAnnotation.Form, Opacity.Form,
   Font_Ops, Form_Ops;
 
 {$R *.fmx}
@@ -153,13 +185,15 @@ begin
 
   FCurrentPdfPath := '';
   FScoreId := -1;
+  ClearSetSession;
   FAnnotations := TScoreAnnotations.Create;
   FAnnotations.OnChanged := AnnotationsChanged;
 
   CreatePdfViewer;
   CreateMarkupOverlay;
   UpdateStatusBar;
-  ProcessCommandLineParams;
+  FStartupReady := False;
+  FLoadingPdf := False;
 
   FFoot := TFootswitchSerial.Create(cpDrv, timEvents);
   FFoot.OnPedal := FootPedal;
@@ -171,13 +205,9 @@ begin
   sbText.GroupName := 'MarkupTools';
   sbMove.GroupName := 'MarkupTools';
   sbShape.GroupName := 'MarkupTools';
-  sbText.IsPressed := False;
-  sbMove.IsPressed := False;
-  sbShape.IsPressed := False;
-  sbPen.IsPressed := True;
-  sbErase.IsPressed := False;
   SetupColourCombo;
-  SetupOpacityCombo;
+  SetupOpacityButton;
+  LoadAnnotationSettings;
 
   annotating := FALSE;
   SetAnnotating;
@@ -204,35 +234,17 @@ begin
     FMarkupOverlay.CaptureEnabled := annotating;
     if annotating then
     begin
-      if sbErase.IsPressed then
+      ApplyAnnotationToolButtons;
+      if ccbColour <> nil then
       begin
-        FMarkupOverlay.Tool := pmtErase;
-      end // if
-      else if sbText.IsPressed then
-      begin
-        FMarkupOverlay.Tool := pmtText;
-      end // else if
-      else if sbMove.IsPressed then
-      begin
-        FMarkupOverlay.Tool := pmtMove;
-      end // else if
-      else if sbShape.IsPressed then
-      begin
-        FMarkupOverlay.Tool := pmtShape;
-      end // else if
-      else
-      begin
-        sbPen.IsPressed := True;
-        sbErase.IsPressed := False;
-        sbText.IsPressed := False;
-        sbMove.IsPressed := False;
-        sbShape.IsPressed := False;
-        FMarkupOverlay.Tool := pmtPen;
-      end; // else
+        ApplyAnnotationColour(ccbColour.Color);
+      end; // if
+      UpdateOpacityButton;
     end // if
     else
     begin
       FMarkupOverlay.Tool := pmtNone;
+      SaveAnnotationSettings;
     end; // else
   end; // if
 
@@ -241,7 +253,7 @@ begin
     FPageTurn.Enabled := not annotating;
   end; // if
   UpdateUndoRedoButtons;
-end;
+end; // SetAnnotating
 
 //***************************************************************************
 //
@@ -281,9 +293,40 @@ end; // AnnotationsChanged
 // O/P       : None
 //
 //***************************************************************************
+
+//***************************************************************************
+//
+// OPERATION : Finish startup once the form has a real client size, then open
+//             any PDF passed on the command line.
+//
+// I/P       : Sender : TObject - The form.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.FormShow(Sender: TObject);
+begin
+  if FStartupReady then
+  begin
+    Exit;
+  end; // if
+
+  FStartupReady := True;
+  // Defer so the first layout/resize finishes before Pdfium starts rendering.
+  TThread.ForceQueue(nil,
+    procedure
+    begin
+      if csDestroying in ComponentState then
+      begin
+        Exit;
+      end; // if
+      ProcessCommandLineParams;
+    end);
+end; // FormShow
 procedure TfMain.FormDestroy(Sender: TObject);
 begin
   SaveFormSizePosition(self, progConfig, 'Main\Form');
+  SaveAnnotationSettings;
 
   SaveAnnotationsIfNeeded;
 
@@ -313,7 +356,7 @@ begin
     if ((fManagePDFs.ShowModal = mrOk) and
         (fManagePDFs.SelectedFilePath <> '')) then
     begin
-      LoadPdfFile(fManagePDFs.SelectedFilePath);
+      OpenStandalonePdf(fManagePDFs.SelectedFilePath);
     end; // if
   finally
     FreeAndNil(fManagePDFs);
@@ -339,7 +382,7 @@ begin
     if ((fManageAudio.ShowModal = mrOk) and
         (fManageAudio.SelectedFilePath <> '')) then
     begin
-      LoadPdfFile(fManageAudio.SelectedFilePath);
+      OpenStandalonePdf(fManageAudio.SelectedFilePath);
     end; // if
   finally
     FreeAndNil(fManageAudio);
@@ -356,15 +399,24 @@ end; // ManageAudio
 //
 //***************************************************************************
 procedure TfMain.ManageSets;
+var
+  fManageSets : TfManageSets;
+
 begin
-  if (not Assigned(fSettings)) then
-  begin
-    fSettings := TfSettings.Create(Self);
-  end; // if
+  fManageSets := TfManageSets.Create(Self);
   try
-    fSettings.ShowModal;
+    if (fManageSets.ShowModal = mrOk) and (fManageSets.SelectedSetId <> 0) then
+    begin
+      OpenSetSession(fManageSets.SelectedSetId);
+      if (FPdfViewer <> nil) and FPdfViewer.IsDocumentLoaded then
+      begin
+        BringToFront;
+        Activate;
+        FPdfViewer.SetFocus;
+      end; // if
+    end; // if
   finally
-    FreeAndNil(fSettings);
+    FreeAndNil(fManageSets);
   end; // try
 end; // ManageSets
 
@@ -594,6 +646,8 @@ begin
     pen.A := CurrentOpacityAlpha;
     FMarkupOverlay.PenColor := pen.Color;
   end; // if
+
+  UpdateOpacityButton;
 end; // ApplyAnnotationColour
 
 //***************************************************************************
@@ -607,13 +661,7 @@ end; // ApplyAnnotationColour
 //***************************************************************************
 function TfMain.CurrentOpacityAlpha: Byte;
 begin
-  Result := $FF;
-  if cbOpacity = nil then
-  begin
-    Exit;
-  end; // if
-
-  case cbOpacity.ItemIndex of
+  case FOpacityLevel of
     1:
       begin
         Result := 128;
@@ -655,79 +703,286 @@ begin
   ccbColour.Hint := 'Annotation colour';
   ccbColour.ShowHint := True;
   ccbColour.OnChange := ComboColorBoxChange;
-  if ccbColour.Color = TAlphaColors.Null then
+  if (ccbColour.Color = TAlphaColors.Null) or
+     (ccbColour.Color = TAlphaColors.White) then
   begin
+    // Designer defaults; LoadAnnotationSettings may replace this.
     ccbColour.Color := TAlphaColors.Red;
-  end // if
-  else if ccbColour.Color = TAlphaColors.White then
-  begin
-    // Designer default was white; prefer the previous pen default.
-    ccbColour.Color := TAlphaColors.Red;
-  end; // else if
+  end; // if
 
   WireColourComboCloseHandlers;
 end; // SetupColourCombo
 
 //***************************************************************************
 //
-// OPERATION : Initialise the opacity combo for new pen / shape / text marks.
+// OPERATION : Initialise the opacity toolbar button for new pen / shape / text marks.
 //
 // I/P       : None
 //
 // O/P       : None
 //
 //***************************************************************************
-procedure TfMain.SetupOpacityCombo;
+procedure TfMain.UpdateOpacityButton;
+var
+  note: TAlphaColorRec;
+  rgb: TAlphaColorRec;
+
 begin
-  if cbOpacity = nil then
+  if sbOpacity = nil then
   begin
     Exit;
   end; // if
 
-  cbOpacity.Hint := 'Annotation opacity';
-  cbOpacity.ShowHint := True;
-  if cbOpacity.Items.Count = 0 then
+  sbOpacity.Text := #$F8CF;
+  sbOpacity.StyledSettings := sbOpacity.StyledSettings -
+    [TStyledSetting.Family, TStyledSetting.Size, TStyledSetting.FontColor];
+  sbOpacity.TextSettings.Font.Family := 'Font Awesome 6 Pro Solid';
+  sbOpacity.TextSettings.Font.Size := 18;
+
+  if ccbColour <> nil then
   begin
-    cbOpacity.Items.Add('100%');
-    cbOpacity.Items.Add('50%');
-    cbOpacity.Items.Add('25%');
-  end; // if
-  if (cbOpacity.ItemIndex < 0) or
-     (cbOpacity.ItemIndex >= cbOpacity.Items.Count) then
+    rgb.Color := ccbColour.Color;
+  end // if
+  else
   begin
-    cbOpacity.ItemIndex := 0;
+    rgb.Color := TAlphaColors.Red;
+  end; // else
+  note.R := rgb.R;
+  note.G := rgb.G;
+  note.B := rgb.B;
+  note.A := CurrentOpacityAlpha;
+  sbOpacity.TextSettings.FontColor := note.Color;
+  sbOpacity.FontColor := note.Color;
+end; // UpdateOpacityButton
+
+//***************************************************************************
+//
+// OPERATION : Initialise the opacity toolbar button and default level.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.SetupOpacityButton;
+begin
+  if sbOpacity <> nil then
+  begin
+    sbOpacity.Hint := 'Annotation opacity';
+    sbOpacity.ShowHint := True;
+    sbOpacity.OnClick := sbOpacityClick;
   end; // if
-  cbOpacity.OnChange := cbOpacityChange;
+
+  UpdateOpacityButton;
+end; // SetupOpacityButton
+//***************************************************************************
+//
+// OPERATION : Press the markup tool buttons for the saved/current tool and
+//             push that tool into the overlay when capturing.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.ApplyAnnotationToolButtons;
+begin
+  if FMarkupOverlay = nil then
+  begin
+    Exit;
+  end; // if
+
+  if sbErase.IsPressed then
+  begin
+    FMarkupOverlay.Tool := pmtErase;
+  end // if
+  else if sbText.IsPressed then
+  begin
+    FMarkupOverlay.Tool := pmtText;
+  end // else if
+  else if sbMove.IsPressed then
+  begin
+    FMarkupOverlay.Tool := pmtMove;
+  end // else if
+  else if sbShape.IsPressed then
+  begin
+    FMarkupOverlay.Tool := pmtShape;
+  end // else if
+  else
+  begin
+    sbPen.IsPressed := True;
+    sbErase.IsPressed := False;
+    sbText.IsPressed := False;
+    sbMove.IsPressed := False;
+    sbShape.IsPressed := False;
+    if FMarkupOverlay <> nil then
+    begin
+      FMarkupOverlay.Tool := pmtPen;
+    end; // if
+  end; // else
+end; // ApplyAnnotationToolButtons
+
+//***************************************************************************
+//
+// OPERATION : Restore last-used annotation colour, opacity, and tool.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.LoadAnnotationSettings;
+var
+  colour: Integer;
+  tool: Integer;
+
+begin
+  FOpacityLevel := progConfig.ReadInteger('Annotations', 'OpacityLevel', 0);
+  if (FOpacityLevel < 0) or (FOpacityLevel > 2) then
+  begin
+    FOpacityLevel := 0;
+  end; // if
+
+  colour := progConfig.ReadInteger('Annotations', 'Colour', Integer(TAlphaColors.Red));
+  if ccbColour <> nil then
+  begin
+    ccbColour.OnChange := nil;
+    try
+      ccbColour.Color := TAlphaColor(colour);
+      if (ccbColour.Color = TAlphaColors.Null) or
+         (ccbColour.Color = 0) then
+      begin
+        ccbColour.Color := TAlphaColors.Red;
+      end; // if
+    finally
+      ccbColour.OnChange := ComboColorBoxChange;
+    end; // try
+  end; // if
+
+  sbPen.IsPressed := False;
+  sbErase.IsPressed := False;
+  sbText.IsPressed := False;
+  sbMove.IsPressed := False;
+  sbShape.IsPressed := False;
+
+  tool := progConfig.ReadInteger('Annotations', 'Tool', Integer(pmtPen));
+  case TPdfMarkupTool(tool) of
+    pmtErase:
+      begin
+        sbErase.IsPressed := True;
+      end; // pmtErase
+    pmtText:
+      begin
+        sbText.IsPressed := True;
+      end; // pmtText
+    pmtMove:
+      begin
+        sbMove.IsPressed := True;
+      end; // pmtMove
+    pmtShape:
+      begin
+        sbShape.IsPressed := True;
+      end; // pmtShape
+  else
+    begin
+      sbPen.IsPressed := True;
+    end; // else
+  end; // case
 
   if ccbColour <> nil then
   begin
     ApplyAnnotationColour(ccbColour.Color);
   end; // if
-end; // SetupOpacityCombo
+  UpdateOpacityButton;
+end; // LoadAnnotationSettings
 
 //***************************************************************************
 //
-// OPERATION : Refresh pen colour alpha when the opacity preset changes.
+// OPERATION : Persist the current annotation colour, opacity, and tool.
 //
-// I/P       : Sender : TObject - The opacity combo box.
+// I/P       : None
 //
 // O/P       : None
 //
 //***************************************************************************
-procedure TfMain.cbOpacityChange(Sender: TObject);
+procedure TfMain.SaveAnnotationSettings;
+var
+  tool: Integer;
+
 begin
-  if ccbColour = nil then
+  progConfig.WriteInteger('Annotations', 'OpacityLevel', FOpacityLevel);
+  if ccbColour <> nil then
   begin
-    Exit;
+    progConfig.WriteInteger('Annotations', 'Colour', Integer(ccbColour.Color));
   end; // if
 
-  ApplyAnnotationColour(ccbColour.Color);
-end; // cbOpacityChange
+  if sbErase.IsPressed then
+  begin
+    tool := Integer(pmtErase);
+  end // if
+  else if sbText.IsPressed then
+  begin
+    tool := Integer(pmtText);
+  end // else if
+  else if sbMove.IsPressed then
+  begin
+    tool := Integer(pmtMove);
+  end // else if
+  else if sbShape.IsPressed then
+  begin
+    tool := Integer(pmtShape);
+  end // else if
+  else
+  begin
+    tool := Integer(pmtPen);
+  end; // else
+  progConfig.WriteInteger('Annotations', 'Tool', tool);
+end; // SaveAnnotationSettings
 
 //***************************************************************************
 //
-// OPERATION : Accept the current combo colour, switch to pen, and close the
-//             colour dropdown.
+// OPERATION : Open the centred opacity picker and apply the chosen level.
+//
+// I/P       : Sender : TObject - The opacity toolbar button.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.sbOpacityClick(Sender: TObject);
+var
+  dlg: TfOpacity;
+  level: Integer;
+  colour: TAlphaColor;
+
+begin
+  if ccbColour <> nil then
+  begin
+    colour := ccbColour.Color;
+  end // if
+  else
+  begin
+    colour := TAlphaColors.Red;
+  end; // else
+
+  level := FOpacityLevel;
+  dlg := TfOpacity.Create(Self);
+  try
+    if dlg.Execute(colour, level) then
+    begin
+      FOpacityLevel := level;
+      ApplyAnnotationColour(colour);
+      UpdateOpacityButton;
+      SaveAnnotationSettings;
+    end; // if
+  finally
+    FreeAndNil(dlg);
+  end; // try
+end; // sbOpacityClick
+
+//***************************************************************************
+//
+// OPERATION : Accept the current combo colour and close the colour dropdown,
+//             leaving the active markup tool unchanged.
 //
 // I/P       : None
 //
@@ -742,16 +997,7 @@ begin
   end; // if
 
   ApplyAnnotationColour(ccbColour.Color);
-
-  sbPen.IsPressed := True;
-  sbErase.IsPressed := False;
-  sbText.IsPressed := False;
-  sbMove.IsPressed := False;
-  sbShape.IsPressed := False;
-  if FMarkupOverlay <> nil then
-  begin
-    FMarkupOverlay.Tool := pmtPen;
-  end; // if
+  SaveAnnotationSettings;
 
   if FColourPopup <> nil then
   begin
@@ -901,17 +1147,9 @@ begin
     Exit;
   end; // if
 
+  // Colour only — do not switch away from text / shape / move / pen / erase.
   ApplyAnnotationColour(ccbColour.Color);
-
-  sbPen.IsPressed := True;
-  sbErase.IsPressed := False;
-  sbText.IsPressed := False;
-  sbMove.IsPressed := False;
-  sbShape.IsPressed := False;
-  if FMarkupOverlay <> nil then
-  begin
-    FMarkupOverlay.Tool := pmtPen;
-  end; // if
+  SaveAnnotationSettings;
 end; // ComboColorBoxChange
 
 //***************************************************************************
@@ -986,6 +1224,9 @@ begin
   tbAnnotations.BringToFront;
 
   FPageTurn := TPdfPageTurnTouch.Create(FPdfViewer);
+  FPageTurn.OnTurnForward := PageTurnForward;
+  FPageTurn.OnTurnBack := PageTurnBack;
+  FPdfViewer.OnKeyDown := PdfViewerKeyDown;
 end; // CreatePdfViewer
 
 //***************************************************************************
@@ -1118,7 +1359,7 @@ begin
     if TFile.Exists(LFilePath) and
       (TPath.GetExtension(LFilePath).ToLower = '.pdf') then
     begin
-      LoadPdfFile(LFilePath);
+      OpenStandalonePdf(LFilePath);
     end; // if
   end; // if
 end; // ProcessCommandLineParams
@@ -1150,7 +1391,8 @@ begin
   sbMove.IsPressed := False;
   sbShape.IsPressed := False;
   FMarkupOverlay.Tool := pmtPen;
-end;
+  SaveAnnotationSettings;
+end; // sbPenClick
 
 //***************************************************************************
 //
@@ -1174,6 +1416,7 @@ begin
   sbText.IsPressed := False;
   sbMove.IsPressed := False;
   FMarkupOverlay.Tool := pmtShape;
+  SaveAnnotationSettings;
 end; // sbShapeClick
 
 //***************************************************************************
@@ -1201,7 +1444,8 @@ begin
   sbMove.IsPressed := False;
   sbShape.IsPressed := False;
   FMarkupOverlay.Tool := pmtErase;
-end;
+  SaveAnnotationSettings;
+end; // sbEraseClick
 
 //***************************************************************************
 //
@@ -1225,6 +1469,7 @@ begin
   sbText.IsPressed := False;
   sbShape.IsPressed := False;
   FMarkupOverlay.Tool := pmtMove;
+  SaveAnnotationSettings;
 end; // sbMoveClick
 
 //***************************************************************************
@@ -1249,6 +1494,7 @@ begin
   sbMove.IsPressed := False;
   sbShape.IsPressed := False;
   FMarkupOverlay.Tool := pmtText;
+  SaveAnnotationSettings;
 end; // sbTextClick
 
 //***************************************************************************
@@ -1313,45 +1559,453 @@ end; // MarkupTextPlace
 //
 // O/P       : None
 //
-//***************************************************************************
-procedure TfMain.LoadPdfFile(const AFilePath: string);
-begin
-  if annotating then
-  begin
-    SaveAnnotationsIfNeeded;
-    annotating := FALSE;
-    SetAnnotating;
-  end // if
-  else
-  begin
-    SaveAnnotationsIfNeeded;
-  end; // else
 
-  if not TFile.Exists(AFilePath) then
+//***************************************************************************
+//
+// OPERATION : Leave set-playlist mode so a lone PDF uses single-document turns.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.ClearSetSession;
+begin
+  FSetId := 0;
+  FSetName := '';
+  SetLength(FSetItems, 0);
+  FSetItemIndex := -1;
+end; // ClearSetSession
+
+//***************************************************************************
+//
+// OPERATION : Report whether Main is navigating an open set playlist.
+//
+// I/P       : None
+//
+// O/P       : Boolean - True when one or more set items are loaded.
+//
+//***************************************************************************
+function TfMain.InSetSession: Boolean;
+begin
+  Result := Length(FSetItems) > 0;
+end; // InSetSession
+
+//***************************************************************************
+//
+// OPERATION : Resolve a stored score path against the configured PDF folder.
+//
+// I/P       : AStoredPath : string - Relative or absolute path from scores.path.
+//
+//             AFullPath : string - Receives the absolute path when Result is True.
+//
+// O/P       : Boolean - True when the resolved file exists.
+//
+//***************************************************************************
+function TfMain.ResolveScorePdfPath(const AStoredPath: string;
+  out AFullPath: string): Boolean;
+var
+  rootDir: string;
+  storedPath: string;
+
+begin
+  Result := False;
+  AFullPath := '';
+  storedPath := Trim(AStoredPath);
+  if storedPath = '' then
   begin
-    ShowMessage('File not found: ' + AFilePath);
     Exit;
   end; // if
 
-  try
-    FPdfViewer.LoadFromFile(AFilePath);
+  rootDir := progConfig.ReadString('Files', 'PDF Dir', TPath.GetDocumentsPath);
+  if TPath.IsRelativePath(storedPath) then
+  begin
+    AFullPath := TPath.Combine(rootDir, storedPath);
+  end // if
+  else
+  begin
+    AFullPath := storedPath;
+  end; // else
 
-    FCurrentPdfPath := AFilePath;
-    Caption := 'KED PDF Viewer - ' + TPath.GetFileName(AFilePath);
-    LoadAnnotationsForCurrentPdf;
-    UpdateStatusBar;
-    SetAnnotating;
-    FPdfViewer.SetFocus;
-  except
-    on E: EPdfException do
+  Result := TFile.Exists(AFullPath);
+  if not Result then
+  begin
+    AFullPath := '';
+  end; // if
+end; // ResolveScorePdfPath
+
+//***************************************************************************
+//
+// OPERATION : Open a single PDF and clear any active set playlist.
+//
+// I/P       : AFilePath : string - Absolute path of the PDF.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.OpenStandalonePdf(const AFilePath: string);
+begin
+  ClearSetSession;
+  LoadPdfFile(AFilePath);
+end; // OpenStandalonePdf
+
+//***************************************************************************
+//
+// OPERATION : Build a set playlist and load its first available PDF.
+//
+// I/P       : ASetId : Int64 - sets.id chosen in Manage Sets.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.OpenSetSession(const ASetId: Int64);
+var
+  storedPath: string;
+  fullPath: string;
+  title: string;
+  scoreId: Int64;
+  n: Integer;
+  skipped: Integer;
+
+begin
+  ClearSetSession;
+  if ASetId = 0 then
+  begin
+    Exit;
+  end; // if
+
+  DataModule1.query.Close;
+  DataModule1.query.SQL.Text :=
+    'SELECT name FROM sets WHERE id = :id';
+  DataModule1.query.ParamByName('id').AsLargeInt := ASetId;
+  DataModule1.query.Open;
+  try
+    if DataModule1.query.IsEmpty then
     begin
-      ShowMessage('Error loading PDF: ' + E.Message);
-      FAnnotations.Clear;
-      FScoreId := -1;
-      SyncMarkupOverlayPage;
+      ShowMessage('The selected set could not be found.');
+      Exit;
+    end; // if
+    FSetName := DataModule1.query.FieldByName('name').AsString;
+  finally
+    DataModule1.query.Close;
+  end; // try
+
+  skipped := 0;
+  DataModule1.query.SQL.Text :=
+    'SELECT si.idScore, s.title, s.path ' +
+    'FROM set_items si ' +
+    'LEFT JOIN scores s ON s.id = si.idScore ' +
+    'WHERE si.idSet = :idSet ' +
+    'ORDER BY si.itemOrder';
+  DataModule1.query.ParamByName('idSet').AsLargeInt := ASetId;
+  DataModule1.query.Open;
+  try
+    while not DataModule1.query.Eof do
+    begin
+      scoreId := DataModule1.query.FieldByName('idScore').AsLargeInt;
+      title := DataModule1.query.FieldByName('title').AsString;
+      storedPath := Trim(DataModule1.query.FieldByName('path').AsString);
+      if ResolveScorePdfPath(storedPath, fullPath) then
+      begin
+        n := Length(FSetItems);
+        SetLength(FSetItems, n + 1);
+        FSetItems[n].ScoreId := scoreId;
+        FSetItems[n].PdfPath := fullPath;
+        if title <> '' then
+        begin
+          FSetItems[n].Title := title;
+        end // if
+        else
+        begin
+          FSetItems[n].Title := TPath.GetFileNameWithoutExtension(fullPath);
+        end; // else
+      end // if
+      else
+      begin
+        Inc(skipped);
+      end; // else
+      DataModule1.query.Next;
+    end; // while
+  finally
+    DataModule1.query.Close;
+  end; // try
+
+  if Length(FSetItems) = 0 then
+  begin
+    ClearSetSession;
+    if skipped > 0 then
+    begin
+      ShowMessage('None of the PDFs in this set could be found on disk.');
+    end // if
+    else
+    begin
+      ShowMessage('This set has no PDFs to open.');
+    end; // else
+    Exit;
+  end; // if
+
+  FSetId := ASetId;
+  if skipped > 0 then
+  begin
+    ShowMessage(Format(
+      '%d set item(s) were skipped because their PDF files were missing.',
+      [skipped]));
+  end; // if
+
+  LoadSetItemAt(0, False);
+end; // OpenSetSession
+
+//***************************************************************************
+//
+// OPERATION : Load one playlist item, optionally landing on its last page.
+//
+// I/P       : AIndex : Integer - Index into FSetItems.
+//
+//             AGoToLastPage : Boolean - True when turning back into this PDF.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.LoadSetItemAt(AIndex: Integer; AGoToLastPage: Boolean);
+begin
+  if (AIndex < 0) or (AIndex >= Length(FSetItems)) then
+  begin
+    Exit;
+  end; // if
+
+  FSetItemIndex := AIndex;
+  LoadPdfFile(FSetItems[AIndex].PdfPath);
+  if AGoToLastPage and (FPdfViewer <> nil) and FPdfViewer.IsDocumentLoaded then
+  begin
+    FPdfViewer.LastPage;
+  end; // if
+  UpdateStatusBar;
+end; // LoadSetItemAt
+
+//***************************************************************************
+//
+// OPERATION : Move one page through the current PDF, or across set items when
+//             at a document edge while a set session is active.
+//
+// I/P       : ADelta : Integer - +1 forward, -1 back.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.TurnPerformancePage(ADelta: Integer);
+begin
+  if (FPdfViewer = nil) or (not FPdfViewer.IsDocumentLoaded) then
+  begin
+    Exit;
+  end; // if
+
+  if not InSetSession then
+  begin
+    if ADelta > 0 then
+    begin
+      FPdfViewer.NextPage;
+    end // if
+    else if ADelta < 0 then
+    begin
+      FPdfViewer.PreviousPage;
+    end; // else if
+    Exit;
+  end; // if
+
+  if ADelta > 0 then
+  begin
+    if FPdfViewer.CurrentPageIndex < (FPdfViewer.PageCount - 1) then
+    begin
+      FPdfViewer.NextPage;
+    end // if
+    else if FSetItemIndex < High(FSetItems) then
+    begin
+      LoadSetItemAt(FSetItemIndex + 1, False);
+    end; // else if
+  end // if
+  else if ADelta < 0 then
+  begin
+    if FPdfViewer.CurrentPageIndex > 0 then
+    begin
+      FPdfViewer.PreviousPage;
+    end // if
+    else if FSetItemIndex > 0 then
+    begin
+      LoadSetItemAt(FSetItemIndex - 1, True);
+    end; // else if
+  end; // else if
+end; // TurnPerformancePage
+
+//***************************************************************************
+//
+// OPERATION : Jump to the first page of the first set item, or the last page
+//             of the last set item (long foot-pedal while in a set).
+//
+// I/P       : AToEnd : Boolean - False = start of set; True = end of set.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.GoToSetBoundary(AToEnd: Boolean);
+begin
+  if not InSetSession then
+  begin
+    Exit;
+  end; // if
+
+  if AToEnd then
+  begin
+    LoadSetItemAt(High(FSetItems), True);
+  end // if
+  else
+  begin
+    LoadSetItemAt(0, False);
+  end; // else
+end; // GoToSetBoundary
+
+//***************************************************************************
+//
+// OPERATION : Touch/swipe forward handler — set-aware page turn.
+//
+// I/P       : Sender : TObject - The page-turn helper.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.PageTurnForward(Sender: TObject);
+begin
+  TurnPerformancePage(1);
+end; // PageTurnForward
+
+//***************************************************************************
+//
+// OPERATION : Touch/swipe back handler — set-aware page turn.
+//
+// I/P       : Sender : TObject - The page-turn helper.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.PageTurnBack(Sender: TObject);
+begin
+  TurnPerformancePage(-1);
+end; // PageTurnBack
+
+//***************************************************************************
+//
+// OPERATION : Route viewer cursor / page keys through set-aware navigation.
+//             Clearing Key stops TPdfViewer.KeyDown from also calling
+//             NextPage / PreviousPage on the current document only.
+//
+// I/P       : Sender : TObject - The PDF viewer.
+//
+//             Key, KeyChar, Shift - Standard FMX key event arguments.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfMain.PdfViewerKeyDown(Sender: TObject; var Key: Word;
+  var KeyChar: WideChar; Shift: TShiftState);
+begin
+  if (ssCtrl in Shift) or (ssCommand in Shift) or (ssAlt in Shift) then
+  begin
+    Exit;
+  end; // if
+
+  case Key of
+    vkUp, vkLeft, vkPrior:
+    begin
+      TurnPerformancePage(-1);
+      Key := 0;
+    end;
+    vkDown, vkRight, vkNext:
+    begin
+      TurnPerformancePage(1);
+      Key := 0;
+    end;
+    vkHome:
+    begin
+      if InSetSession then
+      begin
+        GoToSetBoundary(False);
+      end // if
+      else if (FPdfViewer <> nil) and FPdfViewer.IsDocumentLoaded then
+      begin
+        FPdfViewer.FirstPage;
+      end; // else if
+      Key := 0;
+    end;
+    vkEnd:
+    begin
+      if InSetSession then
+      begin
+        GoToSetBoundary(True);
+      end // if
+      else if (FPdfViewer <> nil) and FPdfViewer.IsDocumentLoaded then
+      begin
+        FPdfViewer.LastPage;
+      end; // else if
+      Key := 0;
+    end;
+  end; // case
+end; // PdfViewerKeyDown
+//***************************************************************************
+procedure TfMain.LoadPdfFile(const AFilePath: string);
+begin
+  if FLoadingPdf then
+  begin
+    Exit;
+  end; // if
+
+  if (FPdfViewer = nil) or (csDestroying in ComponentState) then
+  begin
+    Exit;
+  end; // if
+
+  FLoadingPdf := True;
+  try
+    if annotating then
+    begin
+      SaveAnnotationsIfNeeded;
+      annotating := FALSE;
+      SetAnnotating;
+    end // if
+    else
+    begin
+      SaveAnnotationsIfNeeded;
+    end; // else
+
+    if not TFile.Exists(AFilePath) then
+    begin
+      ShowMessage('File not found: ' + AFilePath);
+      Exit;
+    end; // if
+
+    try
+      FPdfViewer.LoadFromFile(AFilePath);
+
+      FCurrentPdfPath := AFilePath;
+      Caption := 'KED PDF Viewer - ' + TPath.GetFileName(AFilePath);
+      LoadAnnotationsForCurrentPdf;
       UpdateStatusBar;
       SetAnnotating;
-    end; // on
+      if FStartupReady then
+      begin
+        FPdfViewer.SetFocus;
+      end; // if
+    except
+      on E: EPdfException do
+      begin
+        ShowMessage('Error loading PDF: ' + E.Message);
+        FAnnotations.Clear;
+        FScoreId := -1;
+        SyncMarkupOverlayPage;
+        UpdateStatusBar;
+        SetAnnotating;
+      end; // on
+    end; // try
+  finally
+    FLoadingPdf := False;
   end; // try
 end; // LoadPdfFile
 
@@ -1366,6 +2020,11 @@ end; // LoadPdfFile
 //***************************************************************************
 procedure TfMain.OnPdfViewerPageChanged(Sender: TObject);
 begin
+  if FLoadingPdf or (csDestroying in ComponentState) then
+  begin
+    Exit;
+  end; // if
+
   SaveAnnotationsIfNeeded;
   SyncMarkupOverlayPage;
   UpdateStatusBar;
@@ -1417,7 +2076,7 @@ begin
   begin
     if TPath.GetExtension(Data.Files[0]).ToLower = '.pdf' then
     begin
-      LoadPdfFile(Data.Files[0]);
+      OpenStandalonePdf(Data.Files[0]);
     end // if
     else
     begin
@@ -1445,13 +2104,31 @@ begin
 
   case Pedal of
     fpPrevShort:
-      FPdfViewer.PreviousPage;
+      TurnPerformancePage(-1);
     fpNextShort:
-      FPdfViewer.NextPage;
+      TurnPerformancePage(1);
     fpPrevLong:
-      FPdfViewer.FirstPage;
+      begin
+        if InSetSession then
+        begin
+          GoToSetBoundary(False);
+        end // if
+        else
+        begin
+          FPdfViewer.FirstPage;
+        end; // else
+      end;
     fpNextLong:
-      FPdfViewer.LastPage;
+      begin
+        if InSetSession then
+        begin
+          GoToSetBoundary(True);
+        end // if
+        else
+        begin
+          FPdfViewer.LastPage;
+        end; // else
+      end;
   end; // case
 end; // FootPedal
 
@@ -1487,7 +2164,7 @@ begin
   end // if
   else
   begin
-    Result := 'Footswitch: searching…';
+    Result := 'Footswitch: searching...';
   end; // else
 end; // FootswitchStatusText
 
@@ -1520,8 +2197,17 @@ begin
   LPdfVersion := FPdfViewer.Document.GetFileVersionString;
   LPdfAInfo := FPdfViewer.Document.GetPdfAInfo;
 
-  LStatusText := Format('File: %s  |  PDF Version: %s',
-    [LFileName, LPdfVersion]);
+  if InSetSession then
+  begin
+    LStatusText := Format('Set: %s - %d/%d | %s',
+      [FSetName, FSetItemIndex + 1, Length(FSetItems), LFileName]);
+  end // if
+  else
+  begin
+    LStatusText := Format('File: %s', [LFileName]);
+  end; // else
+
+  LStatusText := LStatusText + Format('  |  PDF Version: %s', [LPdfVersion]);
 
   if LPdfAInfo <> '' then
   begin

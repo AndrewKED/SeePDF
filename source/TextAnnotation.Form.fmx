@@ -9,6 +9,7 @@ object fTextAnnotation: TfTextAnnotation
   FormFactor.Width = 320
   FormFactor.Height = 480
   FormFactor.Devices = [Desktop]
+  OnActivate = FormActivate
   OnCreate = FormCreate
   DesignerMasterStyle = 0
   object Panel1: TPanel

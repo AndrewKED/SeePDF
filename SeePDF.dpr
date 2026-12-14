@@ -18,7 +18,6 @@ uses
   DX.Pdf.Viewer.FMX in 'E:\DC12\DX.Pdfium4D\src\DX.Pdf.Viewer.FMX.pas',
   DX.Pdf.Renderer.FMX in 'E:\DC12\DX.Pdfium4D\src\DX.Pdf.Renderer.FMX.pas',
   Font_Ops in '..\..\DUnits12\Font_Ops.pas',
-  ManageSets.Form in 'Source\ManageSets.Form.pas' {fManageSets},
   Configuration in 'Source\Configuration.pas',
   File_Ops in '..\..\DUnits12\File_Ops.pas',
   Constants in 'Source\Constants.pas',
@@ -32,13 +31,18 @@ uses
   About.Form in 'source\About.Form.pas' {fAbout},
   App_Ops in '..\..\DUnits12\App_Ops.pas',
   Footswitch.Serial in 'source\Footswitch.Serial.pas',
-  ManagePDFs.Form in 'source\ManagePDFs.Form.pas' {fManagePDFs},
+  ManageSets.Form in 'source\ManageSets.Form.pas' {fManageSets},
+  SetEdit.Form in 'source\SetEdit.Form.pas' {fSetEdit},
   PlayAudio.Form in 'source\PlayAudio.Form.pas' {fPlayAudio},
   Score.Annotations in 'source\Score.Annotations.pas',
   Pdf.Markup.Overlay in 'source\Pdf.Markup.Overlay.pas',
   TextAnnotation.Form in 'source\TextAnnotation.Form.pas' {fTextAnnotation},
+  Opacity.Form in 'source\Opacity.Form.pas' {fOpacity},
   PDFFilter.Form in 'source\PDFFilter.Form.pas' {fPDFFilter},
-  Character_Ops in '..\..\DUnits12\Character_Ops.pas';
+  Character_Ops in '..\..\DUnits12\Character_Ops.pas',
+  SelectPDFs.Form in 'source\SelectPDFs.Form.pas' {fSelectPDF},
+  PdfPreview.Form in 'source\PdfPreview.Form.pas' {fPdfPreview},
+  ManagePDFs.Form in 'source\ManagePDFs.Form.pas' {fManagePDFs};
 
 {$R *.res}
 var
@@ -72,6 +76,7 @@ visible.
   Application.CreateForm(TDataModule1, DataModule1);
   Application.CreateForm(TfTextAnnotation, fTextAnnotation);
   Application.CreateForm(TfPDFFilter, fPDFFilter);
+  Application.CreateForm(TfManagePDFs, fManagePDFs);
   Application.Run;
   end // if
   else

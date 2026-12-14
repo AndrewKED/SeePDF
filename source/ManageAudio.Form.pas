@@ -1,10 +1,11 @@
-﻿unit ManageAudio.Form;
+unit ManageAudio.Form;
 
 interface
 
 uses
-  System.SysUtils, System.Types, System.UITypes, System.Classes, System.Variants,
-  FMX.Types, FMX.Controls, FMX.Forms, FMX.Graphics, FMX.Dialogs, FMX.DialogService.Sync, FMX.StdCtrls,
+  System.SysUtils, System.Types, System.UITypes, System.Classes, System.Actions,
+  System.Variants,
+  FMX.Types, FMX.Controls, FMX.Forms, FMX.Graphics, FMX.ActnList, FMX.Dialogs, FMX.DialogService.Sync, FMX.StdCtrls,
   FMX.Edit, FMX.Controls.Presentation, FMX.Layouts, System.Rtti, FMX.Grid.Style,
   FMX.Grid, FMX.ScrollBox, FMX.Memo.Types, FMX.Memo, FMX.ListBox;
 
@@ -31,7 +32,6 @@ type
     pEdit: TPanel;
     bAccept: TButton;
     bCancel: TButton;
-    bClose: TButton;
     bOpenFile: TButton;
     bListen: TButton;
     Label6: TLabel;
@@ -53,7 +53,6 @@ type
     procedure bEditClick(Sender: TObject);
     procedure bAcceptClick(Sender: TObject);
     procedure bCancelClick(Sender: TObject);
-    procedure bCloseClick(Sender: TObject);
     procedure FormActivate(Sender: TObject);
     procedure FormCreate(Sender: TObject);
     procedure sgFilesCellClick(const Column: TColumn; const Row: Integer);
@@ -95,6 +94,8 @@ type
                                out existingTitle : String) : Boolean;
     procedure LayoutFileColumns;
     function VerticalScrollBarWidth : Single;
+    procedure SetupEscapeToCancel;
+    procedure EscapeCancelExecute(Sender: TObject);
   public
     { Public declarations }
     property SelectedFilePath : String read FselectedFilePath;
@@ -115,16 +116,6 @@ uses
 
 {$R *.fmx}
 
-//***************************************************************************
-//
-// OPERATION : Show the record for the selected grid row in the details
-//             panel. The location is the stored path relative to the
-//             configured audio folder.
-//
-// I/P : None
-//
-// O/P : None
-//
 //***************************************************************************
 procedure TfManageAudio.ShowSelectedRecord;
 var
@@ -634,21 +625,7 @@ end;
 //
 //  O/P       :
 //
-//***************************************************************************
-procedure TfManageAudio.bCloseClick(Sender: TObject);
-begin
-  Close;
-end;
 
-//***************************************************************************
-//
-//  OPERATION :
-//
-//  I/P       :
-//
-//  O/P       :
-//
-//***************************************************************************
 procedure TfManageAudio.bDeleteClick(Sender: TObject);
 begin
   // this will delete the row and any link to an audio file.
@@ -754,13 +731,51 @@ end;
 // O/P : None
 //
 //***************************************************************************
+
+//***************************************************************************
+//
+// OPERATION : Wire Escape to cancel the modal dialog without accepting.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageAudio.SetupEscapeToCancel;
+var
+  actions: TActionList;
+  act: TAction;
+
+begin
+  actions := TActionList.Create(Self);
+  act := TAction.Create(Self);
+  act.ActionList := actions;
+  act.ShortCut := vkEscape;
+  act.OnExecute := EscapeCancelExecute;
+end; // SetupEscapeToCancel
+
+//***************************************************************************
+//
+// OPERATION : Close the form as Cancel so Main does not open a selection.
+//
+// I/P       : Sender : TObject - The Escape action.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageAudio.EscapeCancelExecute(Sender: TObject);
+begin
+  FselectedFilePath := '';
+  ModalResult := mrCancel;
+end; // EscapeCancelExecute
 procedure TfManageAudio.FormCreate(Sender: TObject);
 begin
+  SetupEscapeToCancel;
   FselectedFilePath := '';
   addingRecord := False;
   SetEditing(FALSE);
 
-  sortFwd := True;
+  sortFwd := progConfig.ReadBool('ManageAudio', 'SortAscending', True);
   LoadRecords(-1);
 end; // FormCreate
 
@@ -856,6 +871,7 @@ begin
   if ((Column = scTitle) and (not editingRecord)) then
   begin
     sortFwd := not sortFwd;
+    progConfig.WriteBool('ManageAudio', 'SortAscending', sortFwd);
     LoadRecords(savedId);
   end; // if
 end;

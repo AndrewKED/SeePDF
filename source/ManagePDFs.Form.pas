@@ -3,8 +3,9 @@
 interface
 
 uses
-  System.SysUtils, System.Types, System.UITypes, System.Classes, System.Variants,
-  FMX.Types, FMX.Controls, FMX.Forms, FMX.Graphics, FMX.Dialogs, FMX.DialogService.Sync, FMX.StdCtrls,
+  System.SysUtils, System.Types, System.UITypes, System.Classes, System.Actions,
+  System.Variants,
+  FMX.Types, FMX.Controls, FMX.Forms, FMX.Graphics, FMX.ActnList, FMX.Dialogs, FMX.DialogService.Sync, FMX.StdCtrls,
   FMX.Edit, FMX.Controls.Presentation, FMX.Layouts, System.Rtti, FMX.Grid.Style,
   FMX.Grid, FMX.ScrollBox, FMX.Memo.Types, FMX.Memo, FMX.ListBox,
   PDFFilter.Form;
@@ -34,7 +35,6 @@ type
     pEdit: TPanel;
     bAccept: TButton;
     bCancel: TButton;
-    bClose: TButton;
     bOpenFile: TButton;
     bView: TButton;
     Label5: TLabel;
@@ -53,7 +53,6 @@ type
     procedure bEditClick(Sender: TObject);
     procedure bAcceptClick(Sender: TObject);
     procedure bCancelClick(Sender: TObject);
-    procedure bCloseClick(Sender: TObject);
     procedure FormActivate(Sender: TObject);
     procedure FormCreate(Sender: TObject);
     procedure sgFilesCellClick(const Column: TColumn; const Row: Integer);
@@ -113,6 +112,8 @@ type
     procedure LayoutFileColumns;
     function GenreName(const genreId: Integer): string;
     function VerticalScrollBarWidth : Single;
+    procedure SetupEscapeToCancel;
+    procedure EscapeCancelExecute(Sender: TObject);
   public
     { Public declarations }
     property SelectedFilePath : String read FselectedFilePath;
@@ -134,8 +135,6 @@ uses
 
 {$R *.fmx}
 
-//***************************************************************************
-//
 // OPERATION : Select the genre combo item that matches the stored value.
 //
 // I/P : genre : Integer - Genre id
@@ -906,21 +905,7 @@ end;
 //
 //  O/P       :
 //
-//***************************************************************************
-procedure TfManagePDFs.bCloseClick(Sender: TObject);
-begin
-  Close;
-end;
 
-//***************************************************************************
-//
-//  OPERATION :
-//
-//  I/P       :
-//
-//  O/P       :
-//
-//***************************************************************************
 procedure TfManagePDFs.bDeleteClick(Sender: TObject);
 begin
   // this will delete the row and any link to an audio file.
@@ -1051,11 +1036,49 @@ end;
 // O/P : None
 //
 //***************************************************************************
+
+//***************************************************************************
+//
+// OPERATION : Wire Escape to cancel the modal dialog without accepting.
+//
+// I/P       : None
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManagePDFs.SetupEscapeToCancel;
+var
+  actions: TActionList;
+  act: TAction;
+
+begin
+  actions := TActionList.Create(Self);
+  act := TAction.Create(Self);
+  act.ActionList := actions;
+  act.ShortCut := vkEscape;
+  act.OnExecute := EscapeCancelExecute;
+end; // SetupEscapeToCancel
+
+//***************************************************************************
+//
+// OPERATION : Close the form as Cancel so Main does not open a selection.
+//
+// I/P       : Sender : TObject - The Escape action.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManagePDFs.EscapeCancelExecute(Sender: TObject);
+begin
+  FselectedFilePath := '';
+  ModalResult := mrCancel;
+end; // EscapeCancelExecute
 procedure TfManagePDFs.FormCreate(Sender: TObject);
 var
   n : Integer;
 
 begin
+  SetupEscapeToCancel;
   FselectedFilePath := '';
   addingRecord := False;
   SetEditing(FALSE);
@@ -1081,7 +1104,7 @@ begin
   LoadFilterSettings;
   UpdateFilterButton;
 
-  sortFwd := True;
+  sortFwd := progConfig.ReadBool('ManagePDFs', 'SortAscending', True);
   LoadRecords(-1);
 end; // FormCreate
 
@@ -1272,6 +1295,7 @@ begin
   if ((Column = scTitle) and (not editingRecord)) then
   begin
     sortFwd := not sortFwd;
+    progConfig.WriteBool('ManagePDFs', 'SortAscending', sortFwd);
     LoadRecords(savedId);
   end; // if
 end;

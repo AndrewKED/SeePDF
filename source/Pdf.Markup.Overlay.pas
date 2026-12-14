@@ -127,7 +127,6 @@ const
   CMinGrabPx = 40.0;
   CMoveCommitEpsilon = 0.0005;
   CMinShapeSize = 0.005;
-  CShapeOutlineWidth = 0.003;
 
 //***************************************************************************
 //
@@ -1476,7 +1475,7 @@ var
   grab: TRectF;
   shapeBounds: TRectF;
   screenBounds: TRectF;
-  outlineW: Single;
+  path: TPathData;
 
 begin
   inherited;
@@ -1519,17 +1518,10 @@ begin
     shapeBounds := shapeItem.Bounds;
     shapeBounds.Offset(ox, oy);
     screenBounds := PageBoundsToScreen(shapeBounds, pageRect);
+    // Fill only — stroking the same semi-transparent colour doubles
+    // opacity along the border (same class of issue as segmented pens).
     Canvas.Fill.Color := shapeItem.Color;
     Canvas.FillRect(screenBounds, 0, 0, AllCorners, 1);
-    outlineW := CShapeOutlineWidth * pageRect.Width;
-    if outlineW < 1 then
-    begin
-      outlineW := 1;
-    end; // if
-    Canvas.Stroke.Color := shapeItem.Color;
-    Canvas.Stroke.Thickness := outlineW;
-    Canvas.Stroke.Dash := TStrokeDash.Solid;
-    Canvas.DrawRect(screenBounds, 0, 0, AllCorners, 1);
   end; // for
 
   Canvas.Stroke.Kind := TBrushKind.Solid;
@@ -1559,14 +1551,23 @@ begin
     end; // if
     Canvas.Stroke.Thickness := thickness;
 
-    for i := 0 to stroke.Points.Count - 2 do
-    begin
-      p0 := PageToScreen(stroke.Points[i].X + ox, stroke.Points[i].Y + oy,
+    // Draw as one path so round joins are not double-blended (segment
+    // DrawLine + round caps made joints twice as opaque at low alpha).
+    path := TPathData.Create;
+    try
+      p0 := PageToScreen(stroke.Points[0].X + ox, stroke.Points[0].Y + oy,
         pageRect);
-      p1 := PageToScreen(stroke.Points[i + 1].X + ox,
-        stroke.Points[i + 1].Y + oy, pageRect);
-      Canvas.DrawLine(p0, p1, 1.0);
-    end; // for
+      path.MoveTo(p0);
+      for i := 1 to stroke.Points.Count - 1 do
+      begin
+        p1 := PageToScreen(stroke.Points[i].X + ox, stroke.Points[i].Y + oy,
+          pageRect);
+        path.LineTo(p1);
+      end; // for
+      Canvas.DrawPath(path, 1.0);
+    finally
+      path.Free;
+    end; // try
   end; // for
 
   Canvas.Fill.Kind := TBrushKind.Solid;
@@ -1632,8 +1633,10 @@ begin
       Max(FShapeStart.X, FShapeEnd.X),
       Max(FShapeStart.Y, FShapeEnd.Y));
     screenBounds := PageBoundsToScreen(shapeBounds, pageRect);
+    // Rubber-band uses the same black dashed style as move-selection,
+    // so low-opacity / light pen colours stay visible while dragging.
     Canvas.Stroke.Kind := TBrushKind.Solid;
-    Canvas.Stroke.Color := FPenColor;
+    Canvas.Stroke.Color := TAlphaColors.Black;
     Canvas.Stroke.Thickness := 1;
     Canvas.Stroke.Dash := TStrokeDash.Dash;
     Canvas.DrawRect(screenBounds, 0, 0, AllCorners, 1);

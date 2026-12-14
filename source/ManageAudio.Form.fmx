@@ -1,9 +1,9 @@
 object fManageAudio: TfManageAudio
   Left = 0
   Top = 0
-  BorderIcons = []
-  BorderStyle = None
-  Caption = 'Form1'
+  BorderIcons = [biSystemMenu]
+  BorderStyle = Single
+  Caption = 'Audio'
   ClientHeight = 533
   ClientWidth = 1054
   Position = ScreenCenter
@@ -29,14 +29,16 @@ object fManageAudio: TfManageAudio
     Size.Width = 1054.000000000000000000
     Size.Height = 235.000000000000000000
     Size.PlatformDefault = False
+    TextSettings.Font.Size = 16.000000000000000000
+    StyledSettings = [Family, Style, FontColor]
     TabOrder = 1
     Options = [ColLines, RowLines, RowSelect, AlwaysShowSelection, Tabs, Header, HeaderClick, AutoDisplacement]
     OnHeaderClick = sgFilesHeaderClick
     OnSelChanged = sgFilesSelChanged
     OnCellClick = sgFilesCellClick
     OnCellDblClick = sgFilesCellDblClick
-    Viewport.Width = 1034.000000000000000000
-    Viewport.Height = 210.000000000000000000
+    Viewport.Width = 1054.000000000000000000
+    Viewport.Height = 235.000000000000000000
     object scTitle: TStringColumn
       HorzAlign = Center
       Header = 'Name (ascending alphabetically)'
@@ -93,6 +95,7 @@ object fManageAudio: TfManageAudio
       HeaderSettings.StyledSettings = [Family, FontColor]
       HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
       HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
+      HeaderSettings.TextSettings.WordWrap = False
       HeaderSettings.TextSettings.HorzAlign = Center
       ReadOnly = True
     end
@@ -102,6 +105,7 @@ object fManageAudio: TfManageAudio
       HeaderSettings.StyledSettings = [Family, FontColor]
       HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
       HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
+      HeaderSettings.TextSettings.WordWrap = False
       HeaderSettings.TextSettings.HorzAlign = Center
       ReadOnly = True
     end
@@ -196,34 +200,12 @@ object fManageAudio: TfManageAudio
         Size.Height = 80.000000000000000000
         Size.PlatformDefault = False
         TabOrder = 3
-        Text = #61442
+        Text = #61925
         TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
         TextSettings.Font.Size = 30.000000000000000000
         TextSettings.Trimming = None
         ParentShowHint = False
         ShowHint = True
-      end
-      object bClose: TButton
-        Align = Right
-        Cancel = True
-        StyledSettings = [Style, FontColor]
-        Hint = 'Close'
-        Margins.Top = 10.000000000000000000
-        Margins.Right = 10.000000000000000000
-        Margins.Bottom = 10.000000000000000000
-        Position.X = 964.000000000000000000
-        Position.Y = 10.000000000000000000
-        Size.Width = 80.000000000000000000
-        Size.Height = 80.000000000000000000
-        Size.PlatformDefault = False
-        TabOrder = 1
-        Text = #61536
-        TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
-        TextSettings.Font.Size = 30.000000000000000000
-        TextSettings.Trimming = None
-        ParentShowHint = False
-        ShowHint = True
-        OnClick = bCloseClick
       end
       object bListen: TButton
         Align = Left
@@ -344,8 +326,8 @@ object fManageAudio: TfManageAudio
       Size.Height = 111.000000000000000000
       Size.PlatformDefault = False
       TabOrder = 5
-      Viewport.Width = 266.000000000000000000
-      Viewport.Height = 107.000000000000000000
+      Viewport.Width = 270.000000000000000000
+      Viewport.Height = 111.000000000000000000
     end
     object Name: TLabel
       Position.X = 20.000000000000000000
@@ -439,7 +421,7 @@ object fManageAudio: TfManageAudio
       Size.Width = 516.000000000000000000
       Size.Height = 26.000000000000000000
       Size.PlatformDefault = False
-      TabOrder = 38
+      TabOrder = 37
       object cbChanter: TCheckBox
         Position.Y = 2.000000000000000000
         Size.Width = 100.000000000000000000

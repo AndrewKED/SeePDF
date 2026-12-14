@@ -1,130 +1,553 @@
 object fManageSets: TfManageSets
   Left = 0
   Top = 0
-  BorderIcons = []
-  BorderStyle = None
-  Caption = 'Form1'
-  ClientHeight = 226
-  ClientWidth = 514
+  BorderIcons = [biSystemMenu]
+  BorderStyle = Single
+  Caption = 'Sets'
+  ClientHeight = 533
+  ClientWidth = 1054
   Position = ScreenCenter
+  WindowState = wsMaximized
   FormFactor.Width = 320
   FormFactor.Height = 480
   FormFactor.Devices = [Desktop]
+  OnActivate = FormActivate
   OnCreate = FormCreate
+  OnDestroy = FormDestroy
+  OnResize = FormResize
   DesignerMasterStyle = 0
-  object gbPDFLocation: TGroupBox
-    Align = Bottom
-    Margins.Left = 5.000000000000000000
-    Margins.Top = 5.000000000000000000
-    Margins.Right = 5.000000000000000000
-    Position.X = 5.000000000000000000
-    Position.Y = 76.000000000000000000
-    Size.Width = 504.000000000000000000
-    Size.Height = 70.000000000000000000
-    Size.PlatformDefault = False
-    Text = ' PDF files location '
-    TabOrder = 1
-    object ePDFLocation: TEdit
-      Touch.InteractiveGestures = [LongTap, DoubleTap]
-      Align = Center
-      Anchors = [akLeft, akRight]
-      TabOrder = 38
-      ReadOnly = True
-      Size.Width = 414.000000000000000000
-      Size.Height = 22.000000000000000000
-      Size.PlatformDefault = False
-    end
-    object bPDFLocation: TButton
-      Align = Right
-      StyledSettings = [Style, FontColor]
-      Margins.Top = 5.000000000000000000
-      Margins.Right = 5.000000000000000000
-      Margins.Bottom = 5.000000000000000000
-      Position.X = 439.000000000000000000
-      Position.Y = 5.000000000000000000
-      Size.Width = 60.000000000000000000
-      Size.Height = 60.000000000000000000
-      Size.PlatformDefault = False
-      TabOrder = 39
-      Text = #61564
-      TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
-      TextSettings.Font.Size = 30.000000000000000000
-      TextSettings.Trimming = None
-      OnClick = bPDFLocationClick
-    end
-  end
-  object GroupBox1: TGroupBox
-    Align = Bottom
-    Margins.Left = 5.000000000000000000
-    Margins.Top = 5.000000000000000000
-    Margins.Right = 5.000000000000000000
-    Margins.Bottom = 5.000000000000000000
-    Position.X = 5.000000000000000000
-    Position.Y = 151.000000000000000000
-    Size.Width = 504.000000000000000000
-    Size.Height = 70.000000000000000000
-    Size.PlatformDefault = False
-    Text = ' Audio files location '
-    TabOrder = 0
-    object eAudioLocation: TEdit
-      Touch.InteractiveGestures = [LongTap, DoubleTap]
-      Align = Center
-      Anchors = [akLeft, akRight]
-      TabOrder = 38
-      ReadOnly = True
-      Size.Width = 414.000000000000000000
-      Size.Height = 22.000000000000000000
-      Size.PlatformDefault = False
-    end
-    object bAudioLocation: TButton
-      Align = Right
-      StyledSettings = [Style, FontColor]
-      Margins.Top = 5.000000000000000000
-      Margins.Right = 5.000000000000000000
-      Margins.Bottom = 5.000000000000000000
-      Position.X = 439.000000000000000000
-      Position.Y = 5.000000000000000000
-      Size.Width = 60.000000000000000000
-      Size.Height = 60.000000000000000000
-      Size.PlatformDefault = False
-      TabOrder = 39
-      Text = #61564
-      TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
-      TextSettings.Font.Size = 30.000000000000000000
-      TextSettings.Trimming = None
-      OnClick = bAudioLocationClick
-    end
-  end
-  object Layout1: TLayout
-    Align = Client
-    Margins.Left = 5.000000000000000000
-    Margins.Top = 5.000000000000000000
-    Margins.Right = 5.000000000000000000
-    Size.Width = 504.000000000000000000
-    Size.Height = 66.000000000000000000
-    Size.PlatformDefault = False
-    TabOrder = 39
-    object Button1: TButton
-      Align = Left
-      Cancel = True
-      StyledSettings = [Style, FontColor]
-      ModalResult = 2
-      Margins.Left = 5.000000000000000000
-      Margins.Top = 5.000000000000000000
-      Position.X = 5.000000000000000000
-      Position.Y = 5.000000000000000000
-      Size.Width = 60.000000000000000000
-      Size.Height = 61.000000000000000000
-      Size.PlatformDefault = False
-      TabOrder = 38
-      Text = #61536
-      TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
-      TextSettings.Font.Size = 30.000000000000000000
-      TextSettings.Trimming = None
-    end
-  end
   object OpenDialog: TOpenDialog
+    DefaultExt = 'pdf'
+    Filter = 'PDF files (*.pdf)|*.pdf'
+    Title = 'Select PDF file'
     Left = 335
     Top = 30
+  end
+  object lblListStatus: TLabel
+    Align = Top
+    StyledSettings = [Family, Style, FontColor]
+    Size.Width = 1054.000000000000000000
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    TextSettings.HorzAlign = Center
+    TabOrder = 0
+  end
+  object pSets: TPanel
+    Align = Left
+    Position.Y = 24.000000000000000000
+    Size.Width = 600.000000000000000000
+    Size.Height = 509.000000000000000000
+    Size.PlatformDefault = False
+    TabOrder = 2
+    object pBottom: TPanel
+      Align = Bottom
+      Position.Y = 429.000000000000000000
+      Size.Width = 600.000000000000000000
+      Size.Height = 80.000000000000000000
+      Size.PlatformDefault = False
+      TabOrder = 3
+      object pSetOptions: TPanel
+        Align = Client
+        Size.Width = 600.000000000000000000
+        Size.Height = 80.000000000000000000
+        Size.PlatformDefault = False
+        TabOrder = 0
+        object bAdd: TButton
+          Align = Left
+          StyledSettings = [Style, FontColor]
+          Hint = 'Add'
+          Margins.Left = 10.000000000000000000
+          Margins.Top = 10.000000000000000000
+          Margins.Bottom = 10.000000000000000000
+          Position.X = 80.000000000000000000
+          Position.Y = 10.000000000000000000
+          Size.Width = 60.000000000000000000
+          Size.Height = 60.000000000000000000
+          Size.PlatformDefault = False
+          TabOrder = 6
+          Text = '+'
+          TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+          TextSettings.Font.Size = 30.000000000000000000
+          TextSettings.Trimming = None
+          ParentShowHint = False
+          ShowHint = True
+          OnClick = bAddClick
+        end
+        object bEdit: TButton
+          Align = Left
+          Enabled = False
+          StyledSettings = [Style, FontColor]
+          Hint = 'Edit'
+          Margins.Left = 10.000000000000000000
+          Margins.Top = 10.000000000000000000
+          Margins.Bottom = 10.000000000000000000
+          Position.X = 150.000000000000000000
+          Position.Y = 10.000000000000000000
+          Size.Width = 60.000000000000000000
+          Size.Height = 60.000000000000000000
+          Size.PlatformDefault = False
+          TabOrder = 5
+          Text = #61508
+          TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+          TextSettings.Font.Size = 30.000000000000000000
+          TextSettings.Trimming = None
+          ParentShowHint = False
+          ShowHint = True
+          OnClick = bEditClick
+        end
+        object bDelete: TButton
+          Align = Left
+          StyledSettings = [Style, FontColor]
+          Hint = 'Delete'
+          Margins.Left = 10.000000000000000000
+          Margins.Top = 10.000000000000000000
+          Margins.Bottom = 10.000000000000000000
+          Position.X = 220.000000000000000000
+          Position.Y = 10.000000000000000000
+          Size.Width = 60.000000000000000000
+          Size.Height = 60.000000000000000000
+          Size.PlatformDefault = False
+          TabOrder = 4
+          Text = #61944
+          TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+          TextSettings.Font.Size = 30.000000000000000000
+          TextSettings.Trimming = None
+          ParentShowHint = False
+          ShowHint = True
+          OnClick = bDeleteClick
+        end
+        object bSearch: TButton
+          Align = Left
+          StyledSettings = [Style, FontColor]
+          Hint = 'Search'
+          Margins.Left = 10.000000000000000000
+          Margins.Top = 10.000000000000000000
+          Margins.Bottom = 10.000000000000000000
+          Position.X = 290.000000000000000000
+          Position.Y = 10.000000000000000000
+          Size.Width = 60.000000000000000000
+          Size.Height = 60.000000000000000000
+          Size.PlatformDefault = False
+          TabOrder = 3
+          Text = #61925
+          TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+          TextSettings.Font.Size = 30.000000000000000000
+          TextSettings.Trimming = None
+          ParentShowHint = False
+          ShowHint = True
+        end
+        object bView: TButton
+          Align = Left
+          StyledSettings = [Style, FontColor]
+          Hint = 'View'
+          Margins.Left = 10.000000000000000000
+          Margins.Top = 10.000000000000000000
+          Margins.Bottom = 10.000000000000000000
+          Position.X = 10.000000000000000000
+          Position.Y = 10.000000000000000000
+          Size.Width = 60.000000000000000000
+          Size.Height = 60.000000000000000000
+          Size.PlatformDefault = False
+          TabOrder = 2
+          Text = #61550
+          TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+          TextSettings.Font.Size = 30.000000000000000000
+          TextSettings.Trimming = None
+          ParentShowHint = False
+          ShowHint = True
+          OnClick = bViewClick
+        end
+        object sbFilter: TSpeedButton
+          StaysPressed = True
+          Align = Left
+          StyledSettings = [Style, FontColor]
+          Hint = 'Filter'
+          Margins.Left = 10.000000000000000000
+          Margins.Top = 10.000000000000000000
+          Margins.Bottom = 10.000000000000000000
+          Position.X = 360.000000000000000000
+          Position.Y = 10.000000000000000000
+          Size.Width = 60.000000000000000000
+          Size.Height = 60.000000000000000000
+          Size.PlatformDefault = False
+          ParentShowHint = False
+          ShowHint = True
+          Text = #57725
+          TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+          TextSettings.Font.Size = 30.000000000000000000
+          TextSettings.Trimming = None
+          OnClick = sbFilterClick
+        end
+        object pEdit: TPanel
+          Align = Right
+          Position.X = 527.000000000000000000
+          Size.Width = 189.000000000000000000
+          Size.Height = 100.000000000000000000
+          Size.PlatformDefault = False
+          Visible = False
+          TabOrder = 1
+          object bAccept: TButton
+            Align = Right
+            StyledSettings = [Style, FontColor]
+            Hint = 'Accept'
+            Margins.Top = 10.000000000000000000
+            Margins.Right = 10.000000000000000000
+            Margins.Bottom = 10.000000000000000000
+            Position.X = 49.000000000000000000
+            Position.Y = 10.000000000000000000
+            Size.Width = 60.000000000000000000
+            Size.Height = 80.000000000000000000
+            Size.PlatformDefault = False
+            TabOrder = 1
+            Text = #61452
+            TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+            TextSettings.Font.Size = 30.000000000000000000
+            TextSettings.Trimming = None
+            ParentShowHint = False
+            ShowHint = True
+            OnClick = bAcceptClick
+          end
+          object bCancel: TButton
+            Align = Right
+            Cancel = True
+            StyledSettings = [Style, FontColor]
+            Hint = 'Accept'
+            Margins.Top = 10.000000000000000000
+            Margins.Right = 10.000000000000000000
+            Margins.Bottom = 10.000000000000000000
+            Position.X = 119.000000000000000000
+            Position.Y = 10.000000000000000000
+            Size.Width = 60.000000000000000000
+            Size.Height = 80.000000000000000000
+            Size.PlatformDefault = False
+            TabOrder = 0
+            Text = #61453
+            TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+            TextSettings.Font.Size = 30.000000000000000000
+            TextSettings.Trimming = None
+            ParentShowHint = False
+            ShowHint = True
+            OnClick = bCancelClick
+          end
+        end
+      end
+    end
+    object sgSets: TStringGrid
+      Align = Client
+      CanFocus = True
+      ClipChildren = True
+      Size.Width = 600.000000000000000000
+      Size.Height = 315.000000000000000000
+      Size.PlatformDefault = False
+      TextSettings.Font.Size = 16.000000000000000000
+      StyledSettings = [Family, Style, FontColor]
+      TabOrder = 2
+      Options = [ColLines, RowLines, RowSelect, AlwaysShowSelection, Tabs, Header, HeaderClick, AutoDisplacement]
+      OnHeaderClick = sgSetsHeaderClick
+      OnSelChanged = sgSetsSelChanged
+      OnResize = sgSetsResize
+      OnCellClick = sgSetsCellClick
+      OnCellDblClick = sgSetsCellDblClick
+      Viewport.Width = 600.000000000000000000
+      Viewport.Height = 315.000000000000000000
+      object scSetName: TStringColumn
+        HorzAlign = Center
+        Header = 'Name (ascending alphabetically)'
+        HeaderSettings.StyledSettings = [Family, FontColor]
+        HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
+        HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
+        HeaderSettings.TextSettings.WordWrap = False
+        HeaderSettings.TextSettings.HorzAlign = Center
+        ReadOnly = True
+      end
+    end
+    object gbSetNotes: TGroupBox
+      Align = Bottom
+      Margins.Left = 10.000000000000000000
+      Margins.Top = 10.000000000000000000
+      Margins.Right = 10.000000000000000000
+      Margins.Bottom = 10.000000000000000000
+      Position.X = 10.000000000000000000
+      Position.Y = 325.000000000000000000
+      Size.Width = 580.000000000000000000
+      Size.Height = 94.000000000000000000
+      Size.PlatformDefault = False
+      Text = ' Set notes '
+      TabOrder = 1
+      object memSetNotes: TMemo
+        Touch.InteractiveGestures = [Pan, LongTap, DoubleTap]
+        DataDetectorTypes = []
+        ReadOnly = True
+        Align = Client
+        Margins.Left = 10.000000000000000000
+        Margins.Top = 25.000000000000000000
+        Margins.Right = 10.000000000000000000
+        Margins.Bottom = 10.000000000000000000
+        Size.Width = 560.000000000000000000
+        Size.Height = 59.000000000000000000
+        Size.PlatformDefault = False
+        TabOrder = 0
+        Viewport.Width = 560.000000000000000000
+        Viewport.Height = 59.000000000000000000
+      end
+    end
+  end
+  object Splitter1: TSplitter
+    Align = Left
+    Cursor = crHSplit
+    MinSize = 280.000000000000000000
+    Position.X = 600.000000000000000000
+    Position.Y = 24.000000000000000000
+    Size.Width = 21.000000000000000000
+    Size.Height = 509.000000000000000000
+    Size.PlatformDefault = False
+    OnResize = Splitter1Resize
+  end
+  object pPDFs: TPanel
+    Align = Client
+    Size.Width = 433.000000000000000000
+    Size.Height = 509.000000000000000000
+    Size.PlatformDefault = False
+    TabOrder = 4
+    object pPDFOptions: TPanel
+      Align = Bottom
+      Position.Y = 429.000000000000000000
+      Size.Width = 433.000000000000000000
+      Size.Height = 80.000000000000000000
+      Size.PlatformDefault = False
+      TabOrder = 0
+      object bAddPDF: TButton
+        Align = Left
+        StyledSettings = [Style, FontColor]
+        Hint = 'Add PDF'
+        Margins.Left = 10.000000000000000000
+        Margins.Top = 10.000000000000000000
+        Margins.Bottom = 10.000000000000000000
+        Position.X = 80.000000000000000000
+        Position.Y = 10.000000000000000000
+        Size.Width = 60.000000000000000000
+        Size.Height = 60.000000000000000000
+        Size.PlatformDefault = False
+        TabOrder = 6
+        Text = '+'
+        TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+        TextSettings.Font.Size = 30.000000000000000000
+        TextSettings.Trimming = None
+        ParentShowHint = False
+        ShowHint = True
+        OnClick = bAddPDFClick
+      end
+      object bMoveUp: TButton
+        Align = Left
+        StyledSettings = [Style, FontColor]
+        Hint = 'Move PDF up'
+        Margins.Left = 10.000000000000000000
+        Margins.Top = 10.000000000000000000
+        Margins.Bottom = 10.000000000000000000
+        Position.X = 150.000000000000000000
+        Position.Y = 10.000000000000000000
+        Size.Width = 60.000000000000000000
+        Size.Height = 60.000000000000000000
+        Size.PlatformDefault = False
+        TabOrder = 5
+        Text = #62295
+        TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+        TextSettings.Font.Size = 30.000000000000000000
+        TextSettings.Trimming = None
+        ParentShowHint = False
+        ShowHint = True
+        OnClick = bMoveUpClick
+      end
+      object bPreviewPDF: TButton
+        Align = Left
+        StyledSettings = [Style, FontColor]
+        Hint = 'Preview'
+        Margins.Left = 10.000000000000000000
+        Margins.Top = 10.000000000000000000
+        Margins.Bottom = 10.000000000000000000
+        Position.X = 10.000000000000000000
+        Position.Y = 10.000000000000000000
+        Size.Width = 60.000000000000000000
+        Size.Height = 60.000000000000000000
+        Size.PlatformDefault = False
+        TabOrder = 2
+        Text = #61442
+        TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+        TextSettings.Font.Size = 30.000000000000000000
+        TextSettings.Trimming = None
+        ParentShowHint = False
+        ShowHint = True
+        OnClick = bPreviewPDFClick
+      end
+      object Panel4: TPanel
+        Align = Right
+        Position.X = 527.000000000000000000
+        Size.Width = 189.000000000000000000
+        Size.Height = 100.000000000000000000
+        Size.PlatformDefault = False
+        Visible = False
+        TabOrder = 1
+        object Button6: TButton
+          Align = Right
+          StyledSettings = [Style, FontColor]
+          Hint = 'Accept'
+          Margins.Top = 10.000000000000000000
+          Margins.Right = 10.000000000000000000
+          Margins.Bottom = 10.000000000000000000
+          Position.X = 49.000000000000000000
+          Position.Y = 10.000000000000000000
+          Size.Width = 60.000000000000000000
+          Size.Height = 80.000000000000000000
+          Size.PlatformDefault = False
+          TabOrder = 1
+          Text = #61452
+          TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+          TextSettings.Font.Size = 30.000000000000000000
+          TextSettings.Trimming = None
+          ParentShowHint = False
+          ShowHint = True
+          OnClick = bAcceptClick
+        end
+        object Button7: TButton
+          Align = Right
+          Cancel = True
+          StyledSettings = [Style, FontColor]
+          Hint = 'Accept'
+          Margins.Top = 10.000000000000000000
+          Margins.Right = 10.000000000000000000
+          Margins.Bottom = 10.000000000000000000
+          Position.X = 119.000000000000000000
+          Position.Y = 10.000000000000000000
+          Size.Width = 60.000000000000000000
+          Size.Height = 80.000000000000000000
+          Size.PlatformDefault = False
+          TabOrder = 0
+          Text = #61453
+          TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+          TextSettings.Font.Size = 30.000000000000000000
+          TextSettings.Trimming = None
+          ParentShowHint = False
+          ShowHint = True
+          OnClick = bCancelClick
+        end
+      end
+      object bMoveDown: TButton
+        Align = Left
+        StyledSettings = [Style, FontColor]
+        Hint = 'Move PDF down'
+        Margins.Left = 10.000000000000000000
+        Margins.Top = 10.000000000000000000
+        Margins.Bottom = 10.000000000000000000
+        Position.X = 220.000000000000000000
+        Position.Y = 10.000000000000000000
+        Size.Width = 60.000000000000000000
+        Size.Height = 60.000000000000000000
+        Size.PlatformDefault = False
+        TabOrder = 4
+        Text = #62292
+        TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+        TextSettings.Font.Size = 30.000000000000000000
+        TextSettings.Trimming = None
+        ParentShowHint = False
+        ShowHint = True
+        OnClick = bMoveDownClick
+      end
+      object bRemovePDF: TButton
+        Align = Left
+        StyledSettings = [Style, FontColor]
+        Hint = 'Remove PDF'
+        Margins.Left = 10.000000000000000000
+        Margins.Top = 10.000000000000000000
+        Margins.Bottom = 10.000000000000000000
+        Position.X = 290.000000000000000000
+        Position.Y = 10.000000000000000000
+        Size.Width = 60.000000000000000000
+        Size.Height = 60.000000000000000000
+        Size.PlatformDefault = False
+        TabOrder = 3
+        Text = #61944
+        TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+        TextSettings.Font.Size = 30.000000000000000000
+        TextSettings.Trimming = None
+        ParentShowHint = False
+        ShowHint = True
+        OnClick = bRemovePDFClick
+      end
+    end
+    object gbPDFNotes: TGroupBox
+      Align = Bottom
+      Margins.Left = 10.000000000000000000
+      Margins.Top = 10.000000000000000000
+      Margins.Right = 10.000000000000000000
+      Margins.Bottom = 10.000000000000000000
+      Position.X = 10.000000000000000000
+      Position.Y = 325.000000000000000000
+      Size.Width = 413.000000000000000000
+      Size.Height = 94.000000000000000000
+      Size.PlatformDefault = False
+      Text = ' PDF notes '
+      TabOrder = 2
+      object memPDFNotes: TMemo
+        Touch.InteractiveGestures = [Pan, LongTap, DoubleTap]
+        DataDetectorTypes = []
+        ReadOnly = True
+        Align = Client
+        Margins.Left = 10.000000000000000000
+        Margins.Top = 25.000000000000000000
+        Margins.Right = 10.000000000000000000
+        Margins.Bottom = 10.000000000000000000
+        Size.Width = 393.000000000000000000
+        Size.Height = 59.000000000000000000
+        Size.PlatformDefault = False
+        TabOrder = 0
+        Viewport.Width = 393.000000000000000000
+        Viewport.Height = 59.000000000000000000
+      end
+    end
+    object sgPDFs: TStringGrid
+      Align = Client
+      CanFocus = True
+      ClipChildren = True
+      Size.Width = 433.000000000000000000
+      Size.Height = 315.000000000000000000
+      Size.PlatformDefault = False
+      TextSettings.Font.Size = 16.000000000000000000
+      StyledSettings = [Family, Style, FontColor]
+      TabOrder = 1
+      Options = [ColLines, RowLines, RowSelect, AlwaysShowSelection, Tabs, Header, HeaderClick, AutoDisplacement]
+      OnSelChanged = sgPDFsSelChanged
+      OnResize = sgPDFsResize
+      Viewport.Width = 433.000000000000000000
+      Viewport.Height = 315.000000000000000000
+      object scPDFName: TStringColumn
+        HorzAlign = Center
+        Header = 'Name'
+        HeaderSettings.StyledSettings = [Family, FontColor]
+        HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
+        HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
+        HeaderSettings.TextSettings.WordWrap = False
+        HeaderSettings.TextSettings.HorzAlign = Center
+        ReadOnly = True
+      end
+      object scGenre: TStringColumn
+        HorzAlign = Center
+        Header = 'Genre'
+        HeaderSettings.StyledSettings = [Family, FontColor]
+        HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
+        HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
+        HeaderSettings.TextSettings.WordWrap = False
+        HeaderSettings.TextSettings.HorzAlign = Center
+      end
+      object scTimeSignature: TStringColumn
+        HorzAlign = Center
+        Header = 'Time signature'
+        HeaderSettings.StyledSettings = [Family, FontColor]
+        HeaderSettings.TextSettings.Font.Size = 16.000000000000000000
+        HeaderSettings.TextSettings.Font.StyleExt = {00070000000000000004000000}
+        HeaderSettings.TextSettings.WordWrap = False
+        HeaderSettings.TextSettings.HorzAlign = Center
+        ReadOnly = True
+      end
+    end
   end
 end
