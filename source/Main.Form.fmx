@@ -12,8 +12,8 @@ object fMain: TfMain
   FormFactor.Height = 480
   FormFactor.Devices = [Desktop]
   OnCreate = FormCreate
-  OnShow = FormShow
   OnDestroy = FormDestroy
+  OnShow = FormShow
   DesignerMasterStyle = 0
   object StatusBar: TStatusBar
     Position.Y = 508.000000000000000000
@@ -251,7 +251,7 @@ object fMain: TfMain
       Margins.Top = 3.000000000000000000
       Margins.Right = 10.000000000000000000
       Margins.Bottom = 3.000000000000000000
-      Position.X = 143.000000000000000000
+      Position.X = 183.000000000000000000
       Position.Y = 3.000000000000000000
       Size.Width = 30.000000000000000000
       Size.Height = 30.000000000000000000
@@ -271,7 +271,7 @@ object fMain: TfMain
       Margins.Top = 3.000000000000000000
       Margins.Right = 40.000000000000000000
       Margins.Bottom = 3.000000000000000000
-      Position.X = 193.000000000000000000
+      Position.X = 223.000000000000000000
       Position.Y = 3.000000000000000000
       Size.Width = 30.000000000000000000
       Size.Height = 30.000000000000000000
@@ -299,7 +299,6 @@ object fMain: TfMain
     TextSettings.Trimming = None
     OnClick = bAnnotateClick
   end
-
   object cpDrv: TCommPortDriver
     Port = pnCustom
     PortName = '\\.\COM5'

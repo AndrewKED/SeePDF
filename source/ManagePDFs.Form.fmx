@@ -185,6 +185,7 @@ object fManagePDFs: TfManagePDFs
         TextSettings.Trimming = None
         ParentShowHint = False
         ShowHint = True
+        OnClick = bSearchClick
       end
       object bAudio: TButton
         Align = Left

@@ -1,4 +1,4 @@
-{*******************************************************************************
+﻿{*******************************************************************************
   Unit: Main.Form
 
   FMX port of the VCL score viewer shell.
@@ -150,6 +150,8 @@ implementation
 
 uses
   System.IOUtils,
+  Data.DB,
+  FireDAC.Stan.Param,
   Configuration, Data,
   Menu.Form, Settings.Form,
   ManagePDFs.Form, ManageAudio.Form, ManageSets.Form,

@@ -77,6 +77,7 @@ type
     procedure sgPDFsSelChanged(Sender: TObject);
     procedure sgSetsResize(Sender: TObject);
     procedure sgPDFsResize(Sender: TObject);
+    procedure bSearchClick(Sender: TObject);
   private
     type
       TSetDetail = record
@@ -115,6 +116,8 @@ type
     function GenreName(const genreId: Integer): string;
     function CurrentSetId: Int64;
     function CurrentItemId: Int64;
+    procedure SelectSetItemById(const itemId: Int64);
+    procedure SwapAdjacentSetItems(const row, otherRow: Integer);
     function EditSetDetails(const ATitle: string; var AName, ANotes: string): Boolean;
     procedure SetupEscapeToCancel;
     procedure EscapeCancelExecute(Sender: TObject);
@@ -130,10 +133,10 @@ implementation
 uses
   System.IOUtils,
   Data.DB,
-  FireDAC.Comp.Client,
+  FireDAC.Comp.Client, FireDAC.Stan.Param,
   FMX.Grid_Ops,
   Constants, Configuration, Data,
-  SetEdit.Form, SelectPDFs.Form, PdfPreview.Form;
+  SetEdit.Form, SelectPDFs.Form, PdfPreview.Form, NameSearch.Form;
 
 {$R *.fmx}
 
@@ -205,6 +208,112 @@ begin
     Result := itemDetails[row].Id;
   end; // if
 end; // CurrentItemId
+
+//***************************************************************************
+//
+// OPERATION : Select the set-item grid row that matches a set_items.id.
+//
+// I/P       : itemId : Int64 - Target set_items.id; clears selection when 0
+//             or not found.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageSets.SelectSetItemById(const itemId: Int64);
+var
+  row: Integer;
+
+begin
+  if itemId = 0 then
+  begin
+    sgPDFs.Selected := -1;
+    ShowSelectedItem;
+    Exit;
+  end; // if
+
+  for row := 0 to High(itemDetails) do
+  begin
+    if itemDetails[row].Id = itemId then
+    begin
+      sgPDFs.Selected := row;
+      ShowSelectedItem;
+      Exit;
+    end; // if
+  end; // for
+
+  if sgPDFs.RowCount > 0 then
+  begin
+    sgPDFs.Selected := 0;
+  end // if
+  else
+  begin
+    sgPDFs.Selected := -1;
+  end; // else
+  ShowSelectedItem;
+end; // SelectSetItemById
+
+//***************************************************************************
+//
+// OPERATION : Swap itemOrder for two adjacent set items, avoiding the
+//             UNIQUE (idSet, itemOrder) conflict via a temporary order.
+//
+// I/P       : row, otherRow : Integer - Indexes into itemDetails / sgPDFs.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageSets.SwapAdjacentSetItems(const row, otherRow: Integer);
+var
+  setId: Int64;
+  idA: Int64;
+  idB: Int64;
+  orderA: Integer;
+  orderB: Integer;
+  tempOrder: Integer;
+
+begin
+  setId := CurrentSetId;
+  if (setId = 0) or
+     (row < 0) or (row > High(itemDetails)) or
+     (otherRow < 0) or (otherRow > High(itemDetails)) then
+  begin
+    Exit;
+  end; // if
+
+  idA := itemDetails[row].Id;
+  idB := itemDetails[otherRow].Id;
+  orderA := itemDetails[row].ItemOrder;
+  orderB := itemDetails[otherRow].ItemOrder;
+
+  DataModule1.query.Close;
+  DataModule1.query.SQL.Text :=
+    'SELECT COALESCE(MAX(itemOrder), 0) + 1 AS tempOrder ' +
+    'FROM set_items WHERE idSet = :idSet';
+  DataModule1.query.ParamByName('idSet').AsLargeInt := setId;
+  DataModule1.query.Open;
+  try
+    tempOrder := DataModule1.query.FieldByName('tempOrder').AsInteger;
+  finally
+    DataModule1.query.Close;
+  end; // try
+
+  DataModule1.query.SQL.Text :=
+    'UPDATE set_items SET itemOrder = :itemOrder WHERE id = :id';
+  DataModule1.query.ParamByName('itemOrder').AsInteger := tempOrder;
+  DataModule1.query.ParamByName('id').AsLargeInt := idA;
+  DataModule1.query.ExecSQL;
+
+  DataModule1.query.ParamByName('itemOrder').AsInteger := orderA;
+  DataModule1.query.ParamByName('id').AsLargeInt := idB;
+  DataModule1.query.ExecSQL;
+
+  DataModule1.query.ParamByName('itemOrder').AsInteger := orderB;
+  DataModule1.query.ParamByName('id').AsLargeInt := idA;
+  DataModule1.query.ExecSQL;
+
+  LoadSetItems(setId);
+  SelectSetItemById(idA);
+end; // SwapAdjacentSetItems
 
 //***************************************************************************
 //
@@ -501,8 +610,8 @@ begin
   bDelete.Enabled := hasSet;
   bView.Enabled := hasSet and (Length(itemDetails) > 0);
   bAddPDF.Enabled := hasSet;
-  // Search / filter remain visible but disabled until implemented.
-  bSearch.Enabled := False;
+  bSearch.Enabled := sgSets.RowCount > 0;
+  // Filter remains visible but disabled until implemented.
   sbFilter.Enabled := False;
 end; // UpdateSetButtons
 
@@ -944,9 +1053,65 @@ end; // sbFilterClick
 
 //***************************************************************************
 //
+//  OPERATION :
+//
+//  I/P       :
+//
+//  O/P       :
+//
+//***************************************************************************
+//***************************************************************************
+//
+// OPERATION : Open the centred name search panel and move the sets grid
+//             selection as the user types (case insensitive).
+//
+// I/P       : Sender : TObject - The Search button.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageSets.bSearchClick(Sender: TObject);
+var
+  startRow: Integer;
+  dlg: TfNameSearch;
+
+begin
+  if sgSets.RowCount <= 0 then
+  begin
+    Exit;
+  end; // if
+
+  startRow := sgSets.Selected;
+  dlg := TfNameSearch.Create(Self);
+  try
+    if not dlg.Execute(
+      procedure(const AText: string)
+      var
+        row: Integer;
+      begin
+        row := NameSearchFindRow(sgSets, AText, startRow);
+        if row >= 0 then
+        begin
+          sgSets.Selected := row;
+        end; // if
+      end) then
+    begin
+      if (startRow >= 0) and (startRow < sgSets.RowCount) then
+      begin
+        sgSets.Selected := startRow;
+      end; // if
+    end; // if
+  finally
+    FreeAndNil(dlg);
+  end; // try
+  ShowSelectedSet;
+end; // bSearchClick
+
+//***************************************************************************
+//
 // OPERATION : Pick a catalogue score and append it to the current set.
 //
-// I/P       : Sender : TObject - The Add PDF button.
+// I/P       :
 //
 // O/P       : None
 //
@@ -1013,7 +1178,7 @@ end; // bAddPDFClick
 
 //***************************************************************************
 //
-// OPERATION : Move-item-up is implemented in a later step.
+// OPERATION : Move the selected set item one place earlier in the list.
 //
 // I/P       : Sender : TObject - The Move Up button.
 //
@@ -1021,13 +1186,22 @@ end; // bAddPDFClick
 //
 //***************************************************************************
 procedure TfManageSets.bMoveUpClick(Sender: TObject);
+var
+  row: Integer;
+
 begin
-  // Next: swap itemOrder with the previous row.
+  row := sgPDFs.Selected;
+  if (row <= 0) or (row >= Length(itemDetails)) then
+  begin
+    Exit;
+  end; // if
+
+  SwapAdjacentSetItems(row, row - 1);
 end; // bMoveUpClick
 
 //***************************************************************************
 //
-// OPERATION : Move-item-down is implemented in a later step.
+// OPERATION : Move the selected set item one place later in the list.
 //
 // I/P       : Sender : TObject - The Move Down button.
 //
@@ -1035,13 +1209,22 @@ end; // bMoveUpClick
 //
 //***************************************************************************
 procedure TfManageSets.bMoveDownClick(Sender: TObject);
+var
+  row: Integer;
+
 begin
-  // Next: swap itemOrder with the next row.
+  row := sgPDFs.Selected;
+  if (row < 0) or (row >= Length(itemDetails) - 1) then
+  begin
+    Exit;
+  end; // if
+
+  SwapAdjacentSetItems(row, row + 1);
 end; // bMoveDownClick
 
 //***************************************************************************
 //
-// OPERATION : Remove-PDF-from-set is implemented in a later step.
+// OPERATION : Remove the selected PDF from the current set (not from disk).
 //
 // I/P       : Sender : TObject - The Remove PDF button.
 //
@@ -1049,8 +1232,58 @@ end; // bMoveDownClick
 //
 //***************************************************************************
 procedure TfManageSets.bRemovePDFClick(Sender: TObject);
+var
+  row: Integer;
+  setId: Int64;
+  itemId: Int64;
+  title: string;
+  selectAfter: Int64;
+
 begin
-  // Next: DELETE FROM set_items WHERE id = CurrentItemId.
+  row := sgPDFs.Selected;
+  setId := CurrentSetId;
+  if (setId = 0) or (row < 0) or (row >= Length(itemDetails)) then
+  begin
+    Exit;
+  end; // if
+
+  itemId := itemDetails[row].Id;
+  title := Trim(sgPDFs.Cells[0, row]);
+  if title = '' then
+  begin
+    title := 'this PDF';
+  end; // if
+
+  if TDialogServiceSync.MessageDialog(
+       Format('Remove "%s" from this set?', [title]),
+       TMsgDlgType.mtConfirmation,
+       [TMsgDlgBtn.mbYes, TMsgDlgBtn.mbNo],
+       TMsgDlgBtn.mbNo, 0) <> mrYes then
+  begin
+    Exit;
+  end; // if
+
+  if row + 1 <= High(itemDetails) then
+  begin
+    selectAfter := itemDetails[row + 1].Id;
+  end // if
+  else if row > 0 then
+  begin
+    selectAfter := itemDetails[row - 1].Id;
+  end // else if
+  else
+  begin
+    selectAfter := 0;
+  end; // else
+
+  DataModule1.query.Close;
+  DataModule1.query.SQL.Text := 'DELETE FROM set_items WHERE id = :id';
+  DataModule1.query.ParamByName('id').AsLargeInt := itemId;
+  DataModule1.query.ExecSQL;
+
+  LoadSetItems(setId);
+  SelectSetItemById(selectAfter);
+  UpdateSetButtons;
 end; // bRemovePDFClick
 
 //***************************************************************************
@@ -1307,7 +1540,8 @@ end; // FormDestroy
 
 //***************************************************************************
 //
-// OPERATION : Reload the catalogue when the form becomes active.
+// OPERATION : Reload the catalogue when the form becomes active,
+//             preserving the selected set-item row after modal dialogs.
 //
 // I/P       : Sender : TObject - The form.
 //
@@ -1315,7 +1549,12 @@ end; // FormDestroy
 //
 //***************************************************************************
 procedure TfManageSets.FormActivate(Sender: TObject);
+var
+  keepItemId: Int64;
+
 begin
+  keepItemId := CurrentItemId;
+
   if not FSplitterReady then
   begin
     FSplitterReady := True;
@@ -1327,6 +1566,13 @@ begin
   end; // else
   LayoutColumns;
   LoadSets(savedSetId);
+
+  // Closing a modal (e.g. PDF preview) re-activates this form and reloads the
+  // catalogue; keep the set-item row that was selected before the reload.
+  if keepItemId <> 0 then
+  begin
+    SelectSetItemById(keepItemId);
+  end; // if
 end; // FormActivate
 
 //***************************************************************************

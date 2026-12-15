@@ -103,6 +103,7 @@ object fSelectPDF: TfSelectPDF
         TextSettings.Trimming = None
         ParentShowHint = False
         ShowHint = True
+        OnClick = bSearchClick
       end
       object bPreview: TButton
         Align = Left

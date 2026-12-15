@@ -69,6 +69,7 @@ type
     procedure sbFilterClick(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
     procedure bPreviewClick(Sender: TObject);
+    procedure bSearchClick(Sender: TObject);
   private
     { Private declarations }
     type
@@ -134,7 +135,7 @@ uses
 {$ENDIF}
   FireDAC.Stan.Param, Data.DB,
   Constants, Configuration, Data,
-  PdfPreview.Form,
+  PdfPreview.Form, NameSearch.Form,
   Hash_Ops, FMX.Grid_Ops, Str_Ops, Character_Ops;
 
 {$R *.fmx}
@@ -955,6 +956,57 @@ begin
     FreeAndNil(dlg);
   end; // try
 end; // bPreviewClick
+
+//***************************************************************************
+//
+// OPERATION : Open the centred name search panel and move the scores grid
+//             selection as the user types (case insensitive).
+//
+// I/P       : Sender : TObject - The Search button.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManagePDFs.bSearchClick(Sender: TObject);
+var
+  startRow: Integer;
+  dlg: TfNameSearch;
+
+begin
+  if editingRecord then
+  begin
+    Exit;
+  end; // if
+  if sgFiles.RowCount <= 0 then
+  begin
+    Exit;
+  end; // if
+
+  startRow := sgFiles.Selected;
+  dlg := TfNameSearch.Create(Self);
+  try
+    if not dlg.Execute(
+      procedure(const AText: string)
+      var
+        row: Integer;
+      begin
+        row := NameSearchFindRow(sgFiles, AText, startRow);
+        if row >= 0 then
+        begin
+          sgFiles.Selected := row;
+        end; // if
+      end) then
+    begin
+      if (startRow >= 0) and (startRow < sgFiles.RowCount) then
+      begin
+        sgFiles.Selected := startRow;
+      end; // if
+    end; // if
+  finally
+    FreeAndNil(dlg);
+  end; // try
+  ShowSelectedRecord;
+end; // bSearchClick
 
 //***************************************************************************
 //

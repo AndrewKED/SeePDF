@@ -63,6 +63,7 @@ type
     procedure sgFilesCellDblClick(const Column: TColumn; const Row: Integer);
     procedure bListenClick(Sender: TObject);
     procedure bDeleteClick(Sender: TObject);
+    procedure bSearchClick(Sender: TObject);
   private
     { Private declarations }
     type
@@ -108,10 +109,12 @@ implementation
 
 uses
   System.IOUtils,
+  Data.DB,
 {$IFDEF MSWINDOWS}
   WinApi.Windows,
 {$ENDIF}
-  Constants, Configuration, Data, PlayAudio.Form,
+  FireDAC.Stan.Param,
+  Constants, Configuration, Data, PlayAudio.Form, NameSearch.Form,
   Hash_Ops, FMX.Grid_Ops, Str_Ops;
 
 {$R *.fmx}
@@ -602,6 +605,57 @@ begin
   if Trim(eName.Text) = '' then
     eName.Text := TPath.GetFileNameWithoutExtension(relativePath);
 end; // bOpenFileClick
+
+//***************************************************************************
+//
+// OPERATION : Open the centred name search panel and move the audio grid
+//             selection as the user types (case insensitive).
+//
+// I/P       : Sender : TObject - The Search button.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfManageAudio.bSearchClick(Sender: TObject);
+var
+  startRow: Integer;
+  dlg: TfNameSearch;
+
+begin
+  if editingRecord then
+  begin
+    Exit;
+  end; // if
+  if sgFiles.RowCount <= 0 then
+  begin
+    Exit;
+  end; // if
+
+  startRow := sgFiles.Selected;
+  dlg := TfNameSearch.Create(Self);
+  try
+    if not dlg.Execute(
+      procedure(const AText: string)
+      var
+        row: Integer;
+      begin
+        row := NameSearchFindRow(sgFiles, AText, startRow);
+        if row >= 0 then
+        begin
+          sgFiles.Selected := row;
+        end; // if
+      end) then
+    begin
+      if (startRow >= 0) and (startRow < sgFiles.RowCount) then
+      begin
+        sgFiles.Selected := startRow;
+      end; // if
+    end; // if
+  finally
+    FreeAndNil(dlg);
+  end; // try
+  ShowSelectedRecord;
+end; // bSearchClick
 
 //***************************************************************************
 //

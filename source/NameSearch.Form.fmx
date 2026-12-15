@@ -1,0 +1,92 @@
+object fNameSearch: TfNameSearch
+  Left = 0
+  Top = 0
+  BorderIcons = []
+  BorderStyle = None
+  Caption = 'Search'
+  ClientHeight = 88
+  ClientWidth = 420
+  Position = ScreenCenter
+  FormFactor.Width = 320
+  FormFactor.Height = 480
+  FormFactor.Devices = [Desktop]
+  OnCreate = FormCreate
+  OnShow = FormShow
+  DesignerMasterStyle = 0
+  object panChrome: TRectangle
+    Align = Client
+    Fill.Color = claWhite
+    Stroke.Color = claDimgray
+    Stroke.Thickness = 1.000000000000000000
+    Size.Width = 420.000000000000000000
+    Size.Height = 88.000000000000000000
+    Size.PlatformDefault = False
+    object layMain: TLayout
+      Align = Client
+      Margins.Left = 12.000000000000000000
+      Margins.Top = 12.000000000000000000
+      Margins.Right = 12.000000000000000000
+      Margins.Bottom = 12.000000000000000000
+      Size.Width = 396.000000000000000000
+      Size.Height = 64.000000000000000000
+      Size.PlatformDefault = False
+      TabOrder = 0
+      object pButtons: TLayout
+        Align = Right
+        Size.Width = 140.000000000000000000
+        Size.Height = 64.000000000000000000
+        Size.PlatformDefault = False
+        TabOrder = 1
+        object bAccept: TButton
+          Align = Left
+          Default = True
+          StyledSettings = [Style, FontColor]
+          Hint = 'Accept'
+          Margins.Left = 8.000000000000000000
+          Position.X = 8.000000000000000000
+          Size.Width = 60.000000000000000000
+          Size.Height = 64.000000000000000000
+          Size.PlatformDefault = False
+          TabOrder = 0
+          Text = #61452
+          TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+          TextSettings.Font.Size = 28.000000000000000000
+          TextSettings.Trimming = None
+          ParentShowHint = False
+          ShowHint = True
+          OnClick = bAcceptClick
+        end
+        object bCancel: TButton
+          Align = Left
+          Cancel = True
+          StyledSettings = [Style, FontColor]
+          Hint = 'Cancel'
+          Margins.Left = 8.000000000000000000
+          Position.X = 76.000000000000000000
+          Size.Width = 60.000000000000000000
+          Size.Height = 64.000000000000000000
+          Size.PlatformDefault = False
+          TabOrder = 1
+          Text = #61453
+          TextSettings.Font.Family = 'Font Awesome 6 Pro Solid'
+          TextSettings.Font.Size = 28.000000000000000000
+          TextSettings.Trimming = None
+          ParentShowHint = False
+          ShowHint = True
+          OnClick = bCancelClick
+        end
+      end
+      object eSearch: TEdit
+        Touch.InteractiveGestures = [LongTap, DoubleTap]
+        Align = Client
+        TabOrder = 0
+        Size.Width = 256.000000000000000000
+        Size.Height = 64.000000000000000000
+        Size.PlatformDefault = False
+        TextPrompt = 'Search name'
+        OnChange = eSearchChange
+        OnTyping = eSearchTyping
+      end
+    end
+  end
+end

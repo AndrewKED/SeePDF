@@ -206,6 +206,7 @@ object fManageAudio: TfManageAudio
         TextSettings.Trimming = None
         ParentShowHint = False
         ShowHint = True
+        OnClick = bSearchClick
       end
       object bListen: TButton
         Align = Left

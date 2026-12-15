@@ -58,6 +58,7 @@ type
     procedure bCancelClick(Sender: TObject);
     procedure sbFilterClick(Sender: TObject);
     procedure cbGenrePopup(Sender: TObject);
+    procedure bSearchClick(Sender: TObject);
   private
     type
       TRecordDetail = record
@@ -117,7 +118,7 @@ uses
   FireDAC.Stan.Param, Data.DB,
   Constants, Configuration, Data,
   FMX.Grid_Ops, Str_Ops, Character_Ops,
-  PdfPreview.Form;
+  PdfPreview.Form, NameSearch.Form;
 
 {$R *.fmx}
 
@@ -310,6 +311,7 @@ begin
   row := sgFiles.Selected;
   bAccept.Enabled := (row >= 0) and (row < Length(recordDetails));
   bPreview.Enabled := bAccept.Enabled;
+  bSearch.Enabled := sgFiles.RowCount > 0;
 end; // UpdateAcceptEnabled
 
 //***************************************************************************
@@ -766,7 +768,7 @@ begin
   memNotes.ReadOnly := True;
   cbGenre.Enabled := False;
 
-  bSearch.Enabled := False;
+  bSearch.Enabled := True;
   bCancel.Hint := 'Cancel';
 
   cbGenre.Items.Clear;
@@ -1005,6 +1007,53 @@ begin
     FreeAndNil(dlg);
   end; // try
 end; // bPreviewClick
+
+//***************************************************************************
+//
+// OPERATION : Open the centred name search panel and move the picker grid
+//             selection as the user types (case insensitive).
+//
+// I/P       : Sender : TObject - The Search button.
+//
+// O/P       : None
+//
+//***************************************************************************
+procedure TfSelectPDF.bSearchClick(Sender: TObject);
+var
+  startRow: Integer;
+  dlg: TfNameSearch;
+
+begin
+  if sgFiles.RowCount <= 0 then
+  begin
+    Exit;
+  end; // if
+
+  startRow := sgFiles.Selected;
+  dlg := TfNameSearch.Create(Self);
+  try
+    if not dlg.Execute(
+      procedure(const AText: string)
+      var
+        row: Integer;
+      begin
+        row := NameSearchFindRow(sgFiles, AText, startRow);
+        if row >= 0 then
+        begin
+          sgFiles.Selected := row;
+        end; // if
+      end) then
+    begin
+      if (startRow >= 0) and (startRow < sgFiles.RowCount) then
+      begin
+        sgFiles.Selected := startRow;
+      end; // if
+    end; // if
+  finally
+    FreeAndNil(dlg);
+  end; // try
+  ShowSelectedRecord;
+end; // bSearchClick
 
 //***************************************************************************
 //

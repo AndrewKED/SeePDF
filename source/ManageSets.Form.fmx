@@ -135,6 +135,7 @@ object fManageSets: TfManageSets
           TextSettings.Trimming = None
           ParentShowHint = False
           ShowHint = True
+          OnClick = bSearchClick
         end
         object bView: TButton
           Align = Left
